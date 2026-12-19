@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { AtlassianLogo } from "@/components/auth/AtlassianLogo"
+import { ZenWorkLogo } from "@/components/auth/ZenWorkLogo"
 import { AuthHeading } from "@/components/auth/AuthHeading"
 import {
   LeftIllustration,
@@ -18,7 +18,7 @@ export function AuthLayout({ heading, children }: { heading: string; children: R
       <RightIllustration />
       <div className="relative z-10 flex h-full items-center justify-center px-4 py-8">
         <main className="no-scrollbar max-h-full w-full max-w-[400px] overflow-y-auto bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:px-10">
-          <AtlassianLogo />
+          <ZenWorkLogo />
           <AuthHeading>{heading}</AuthHeading>
           {children}
         </main>

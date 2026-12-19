@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { ExternalLink, TriangleAlert } from "lucide-react"
 
-import { AtlassianLogo } from "@/components/auth/AtlassianLogo"
+import { ZenWorkLogo } from "@/components/auth/ZenWorkLogo"
 import { AuthLayout } from "@/components/auth/AuthLayout"
 import {
   AppleIcon,
@@ -13,7 +13,7 @@ import { SignupError, signup } from "@/lib/api"
 import { Link, navigate } from "@/lib/router"
 
 const inputCls =
-  "h-10 w-full rounded-[3px] border bg-white px-2 text-sm text-[#172B4D] placeholder:text-[#6B778C] outline-none focus:border-[#1868DB] focus:ring-2 focus:ring-[#1868DB]/40"
+  "h-10 w-full rounded-[3px] border bg-white px-2 text-sm text-[#172B4D] placeholder:text-[#6B778C] outline-none focus:bg-white focus:border-[#1868DB] focus:ring-2 focus:ring-[#1868DB]/40"
 
 const linkCls =
   "text-[#1868DB] underline hover:text-[#0C4FB3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB]"
@@ -141,7 +141,7 @@ export default function SignupPage() {
                 rel="noopener noreferrer"
                 className={`${linkCls} inline-flex items-center gap-0.5`}
               >
-                Atlassian Privacy Policy
+                ZenWork Privacy Policy
                 <ExternalLink className="h-3 w-3" aria-label="(opens in a new tab)" />
               </a>
               .
@@ -165,14 +165,14 @@ export default function SignupPage() {
 
             <p className="mt-6 text-center">
               <Link href="/login" className={linkCls.replace("underline", "")}>
-                Already have an Atlassian account? Log in
+                Already have a ZenWork account? Log in
               </Link>
             </p>
           </form>
 
           <hr className="my-6 border-[#DFE1E6]" />
           <footer className="text-center text-xs text-[#5E6C84]">
-            <AtlassianLogo size="sm" markColor="#5E6C84" textColor="#5E6C84" className="mb-3" />
+            <ZenWorkLogo size="sm" markColor="#5E6C84" textColor="#5E6C84" className="mb-3" />
             <p>
               <a
                 href="https://www.atlassian.com/software"
