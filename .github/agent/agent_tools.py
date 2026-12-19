@@ -91,6 +91,62 @@ def pr_body(task: dict, checks: dict, models: dict, flagged: list[str]) -> str:
     return "\n".join(lines)
 
 
+# Connectors the platform knows how to wire (MCP servers). Policy picks names from this list; a name
+# not listed here is ignored, so settings can never inject an arbitrary server or command.
+CONNECTORS = {
+    "context7": {"type": "http", "url": "https://mcp.context7.com/mcp"},  # current library docs
+    # Code knowledge graph (callers, dependencies, impact). Off until an admin adds it to mcp_servers.
+    # Pinned, never @latest. Its npm license is PolyForm Noncommercial: confirm use is allowed and
+    # review this version before enabling it on a repo.
+    "gitnexus": {"type": "stdio", "command": "npx", "args": ["-y", "gitnexus@1.6.7", "mcp"]},
+}
+
+
+def mcp_config(names: list[str]) -> tuple[dict, list[str]]:
+    """(.mcp.json content, tool allow entries) for the requested connector names."""
+    chosen = [n for n in dict.fromkeys(names) if n in CONNECTORS]
+    return {"mcpServers": {n: CONNECTORS[n] for n in chosen}}, [f"mcp__{n}" for n in chosen]
+
+
+# Skill routing: the task text picks which skills the agent must read first. Deterministic keyword
+# match (no model call), most specific type first. Core skills always apply.
+CORE_SKILLS = ["ground-the-task", "small-focused-diffs", "verify-before-done", "write-the-pr-summary"]
+TASK_TYPES = [
+    # (type, keywords, skills in the order they should be used)
+    ("testing", r"\b(tests?|testing|unit test|e2e|end-to-end|coverage|flaky|spec)\b",
+     ["understand-the-codebase", "testing-unit", "testing-api", "testing-e2e",
+      "testing-coverage-gaps", "testing-fix-flaky"]),
+    ("bugfix", r"\b(bug|fix|broken|crash|error|fails?|failing|wrong|regression|not working)\b",
+     ["debug-systematically", "test-first-bugfix", "write-good-tests"]),
+    ("refactor", r"\b(refactor|restructure|clean ?up|rename|simplify|reorgani[sz]e)\b",
+     ["understand-the-codebase", "refactor-safely", "write-good-tests"]),
+    ("dependency", r"\b(upgrade|update (the )?(package|dependenc)|dependenc|bump|version of)\b",
+     ["dependency-upgrade"]),
+    ("performance", r"\b(slow|speed|performance|optimi[sz]e|faster|latency|lazy)\b",
+     ["understand-the-codebase", "performance-check", "write-good-tests"]),
+    ("database_api", r"\b(database|schema|migration|endpoint|api|model|table|column)\b",
+     ["understand-the-codebase", "database-and-api-changes", "testing-api", "secure-by-default"]),
+    ("ui", r"\b(ui|screen|page|component|button|form|layout|style|css|design|board|modal)\b",
+     ["understand-the-codebase", "ui-changes", "accessibility-check", "testing-unit"]),
+]
+FEATURE_SKILLS = ["understand-the-codebase", "write-good-tests", "secure-by-default"]
+
+
+def route_skills(description: str, role: str = "author") -> dict:
+    """Which skills this task needs, in order. Reviewer and fixer have their own fixed skills."""
+    if role == "reviewer":
+        return {"type": "review", "skills": ["review-with-evidence"]}
+    if role == "fixer":
+        return {"type": "fix", "skills": ["fix-findings-only", "verify-before-done"]}
+    text = description.lower()
+    kinds = [(k, sk) for k, rx, sk in TASK_TYPES if re.search(rx, text)]
+    primary = kinds[0][0] if kinds else "feature"
+    picked = list(CORE_SKILLS)
+    for _, sk in kinds[:2] or [("feature", FEATURE_SKILLS)]:  # at most two types, no skill sprawl
+        picked += sk
+    return {"type": primary, "skills": list(dict.fromkeys(picked))}
+
+
 def _run(*cmd: str, check=True) -> str:
     return subprocess.run(cmd, capture_output=True, text=True, check=check).stdout
 
@@ -116,6 +172,11 @@ def _cli() -> int:
     r.add_argument("--run", required=True)
     r.add_argument("--nonce", required=True)
     r.add_argument("--json", default="{}")
+    sk = sub.add_parser("skills")
+    sk.add_argument("--task", required=True)
+    sk.add_argument("--role", default="author")
+    mc = sub.add_parser("mcp")
+    mc.add_argument("--names", default="[]", help="JSON list of connector names")
     f = sub.add_parser("findings")
     f.add_argument("review_json")
     a = ap.parse_args()
@@ -143,6 +204,13 @@ def _cli() -> int:
         print(pr_body(json.loads(a.task), json.loads(a.checks), json.loads(a.models), json.loads(a.flagged)))
     elif a.cmd == "report":
         print(report_comment(a.run, a.nonce, **json.loads(a.json)))
+    elif a.cmd == "skills":
+        r = route_skills(json.loads(a.task).get("description", ""), a.role)
+        print(f"{r['type']}: " + ", ".join(r["skills"]))
+    elif a.cmd == "mcp":
+        cfg, allow = mcp_config(json.loads(a.names))
+        json.dump(cfg, open("mcp.json", "w"))
+        print(",".join(allow))
     elif a.cmd == "findings":
         findings, counts = parse_findings(json.load(open(a.review_json)))
         print(json.dumps({"findings": findings, "counts": counts}))
