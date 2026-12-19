@@ -3,10 +3,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.database import SessionLocal
+from app.core.rate_limit import signup_rate_limit
 from app.core.security import create_access_token
 from app.schemas.auth import (
     LoginRequest,
     RegisterRequest,
+    SignupRequest,
+    SignupResponse,
     ForgotPasswordRequest,
     ResetPasswordRequest,
     VerifyEmailRequest,
@@ -35,6 +38,17 @@ def register(payload: RegisterRequest, db=Depends(get_db)):
         full_name=payload.full_name,
     )
     return service.issue_tokens(user)
+
+
+@router.post(
+    "/signup",
+    response_model=SignupResponse,
+    status_code=202,
+    dependencies=[Depends(signup_rate_limit)],
+)
+def signup(payload: SignupRequest, db=Depends(get_db)):
+    # Same response whether or not the email already exists (no enumeration).
+    return SignupResponse(message=AuthService(db).signup(payload.email, payload.password))
 
 
 @router.post("/login", response_model=Token)

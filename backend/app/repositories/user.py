@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -23,5 +24,13 @@ class UserRepository(BaseRepository[User]):
         return (
             self.db.query(User)
             .filter(User.username == username, User.deleted_at.is_(None))
+            .first()
+        )
+
+    def get_by_email_ci(self, email: str) -> Optional[User]:
+        """Case-insensitive lookup (matches the lower(email) unique index)."""
+        return (
+            self.db.query(User)
+            .filter(func.lower(User.email) == email.lower(), User.deleted_at.is_(None))
             .first()
         )
