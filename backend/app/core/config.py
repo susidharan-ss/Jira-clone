@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     BCRYPT_ROUNDS: int = 12
 
+    # Sign-up abuse protection
+    SIGNUP_RATE_LIMIT_PER_IP: int = 10
+    SIGNUP_RATE_LIMIT_PER_EMAIL: int = 3
+    SIGNUP_RATE_LIMIT_WINDOW_SECONDS: int = 900
+    SIGNUP_MAX_BODY_BYTES: int = 4096
+
     # CORS (comma-separated in .env)
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 

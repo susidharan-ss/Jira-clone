@@ -1,5 +1,5 @@
 const wrap =
-  "pointer-events-none absolute bottom-0 hidden lg:block"
+  "pointer-events-none absolute bottom-0 z-0 hidden md:block"
 
 export function LeftIllustration() {
   return (

@@ -1,8 +1,12 @@
 """Authentication service."""
 
+import logging
+import re
+import secrets
 from datetime import timedelta
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -16,6 +20,15 @@ from app.models.user import User
 from app.models.user_session import UserSession
 from app.repositories.user import UserRepository
 from app.schemas.token import Token
+
+logger = logging.getLogger("taskflow.auth")
+
+SIGNUP_MESSAGE = "Thanks for signing up. You can now log in to continue."
+
+
+def _generate_username(email: str) -> str:
+    local = re.sub(r"[^a-z0-9]+", "", email.split("@", 1)[0].lower())[:40] or "user"
+    return f"{local}_{secrets.token_hex(4)}"
 
 
 class AuthService:
@@ -40,6 +53,38 @@ class AuthService:
             }
         )
         return user
+
+    def signup(self, email: str, password: str) -> str:
+        """Create an account from email + password (email already normalised).
+
+        Returns the same message whether or not the email is already registered,
+        so the response cannot be used to enumerate accounts. The password is
+        hashed on every path to keep response timing similar.
+        """
+        password_hash = hash_password(password)
+        if self.users.get_by_email_ci(email):
+            return SIGNUP_MESSAGE
+
+        for _ in range(3):
+            try:
+                self.users.create(
+                    {
+                        "email": email,
+                        "username": _generate_username(email),
+                        "password_hash": password_hash,
+                        "full_name": None,
+                        "is_active": True,
+                        "is_verified": False,
+                    }
+                )
+                return SIGNUP_MESSAGE
+            except IntegrityError:
+                # Lost a race on the unique email index, or a username clash.
+                self.db.rollback()
+                if self.users.get_by_email_ci(email):
+                    return SIGNUP_MESSAGE
+        logger.error("Sign-up failed after retries")
+        raise HTTPException(status_code=500, detail="Could not complete sign-up")
 
     def authenticate(self, email: str, password: str) -> User:
         user = self.users.get_by_email(email)
