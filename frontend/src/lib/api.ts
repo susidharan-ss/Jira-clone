@@ -1,5 +1,5 @@
 const API_URL: string =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8001/api/v1"
+  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
 
 export interface LoginResponse {
   access_token: string
