@@ -5,13 +5,14 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.models.issue import Issue
 from app.models.issue_comment import IssueComment
 from app.models.issue_history import IssueHistory
 from app.models.issue_status import IssueStatus
+from app.models.issue_user_state import IssueUserState
 from app.models.issue_worklog import IssueWorklog
 from app.models.project import Project
 from app.models.user import User
@@ -201,6 +202,124 @@ class IssueService:
         if not issue:
             raise HTTPException(status_code=404, detail="Issue not found")
         self.db.delete(issue)
+        self.db.commit()
+
+    # ------------------------------------------------------------- home screen
+    HOME_TABS = ("recommended", "assigned", "starred", "worked_on", "viewed")
+
+    def _scoped(self, org_id: UUID, user: User):
+        """Base query: live issues in the org's non-archived projects, with the
+        caller's per-user state joined in (outer)."""
+        return (
+            self.db.query(Issue, IssueUserState)
+            .join(Project, Project.id == Issue.project_id)
+            .outerjoin(
+                IssueUserState,
+                (IssueUserState.issue_id == Issue.id) & (IssueUserState.user_id == user.id),
+            )
+            .filter(
+                Project.organization_id == org_id,
+                Project.deleted_at.is_(None),
+                Issue.deleted_at.is_(None),
+            )
+        )
+
+    def count_assigned(self, org_id: UUID, user: User) -> int:
+        return self._scoped(org_id, user).filter(Issue.assignee_id == user.id).count()
+
+    def list_for_home(
+        self, org_id: UUID, user: User, tab: str = "recommended", q: Optional[str] = None, limit: int = 50
+    ) -> list[dict]:
+        if tab not in self.HOME_TABS:
+            raise HTTPException(status_code=422, detail="Unknown tab")
+        query = self._scoped(org_id, user)
+        activity = Issue.updated_at
+        if tab == "assigned":
+            query = query.filter(Issue.assignee_id == user.id)
+        elif tab == "starred":
+            query = query.filter(IssueUserState.is_starred.is_(True))
+        elif tab == "viewed":
+            query = query.filter(IssueUserState.last_viewed_at.isnot(None))
+            activity = IssueUserState.last_viewed_at
+        elif tab == "worked_on":
+            hist = select(IssueHistory.issue_id).where(IssueHistory.user_id == user.id)
+            comm = select(IssueComment.issue_id).where(IssueComment.author_id == user.id)
+            work = select(IssueWorklog.issue_id).where(IssueWorklog.user_id == user.id)
+            query = query.filter(
+                or_(
+                    Issue.creator_id == user.id,
+                    Issue.id.in_(hist),
+                    Issue.id.in_(comm),
+                    Issue.id.in_(work),
+                )
+            )
+        if q and q.strip():
+            term = f"%{q.strip().replace('%', '').replace('_', '')}%"
+            query = query.filter(or_(Issue.summary.ilike(term), Issue.issue_key.ilike(term)))
+        rows = query.order_by(activity.desc()).limit(max(1, min(limit, 100))).all()
+        items = []
+        for issue, state in rows:
+            names = []
+            for person in (issue.assignee, issue.reporter or issue.creator):
+                if person:
+                    name = person.full_name or person.username
+                    if name not in names:
+                        names.append(name)
+            when = (state.last_viewed_at if tab == "viewed" and state else None) or issue.updated_at
+            items.append(
+                {
+                    "id": issue.id,
+                    "issue_key": issue.issue_key,
+                    "summary": issue.summary,
+                    "issue_type": issue.issue_type.name if issue.issue_type else None,
+                    "project_id": issue.project_id,
+                    "project_name": issue.project.name,
+                    "status": issue.status.name if issue.status else None,
+                    "assignee_id": issue.assignee_id,
+                    "assignee_name": (issue.assignee.full_name or issue.assignee.username)
+                    if issue.assignee
+                    else None,
+                    "participants": names,
+                    "is_starred": bool(state and state.is_starred),
+                    "activity_at": when,
+                }
+            )
+        return items
+
+    def _state_for(self, issue: Issue, user: User) -> IssueUserState:
+        state = (
+            self.db.query(IssueUserState)
+            .filter(IssueUserState.issue_id == issue.id, IssueUserState.user_id == user.id)
+            .first()
+        )
+        if not state:
+            state = IssueUserState(issue_id=issue.id, user_id=user.id, is_starred=False)
+            self.db.add(state)
+        return state
+
+    def _visible_issue(self, org_id: UUID, issue_key: str) -> Issue:
+        issue = (
+            self.db.query(Issue)
+            .join(Project, Project.id == Issue.project_id)
+            .filter(
+                Issue.issue_key == issue_key,
+                Issue.deleted_at.is_(None),
+                Project.organization_id == org_id,
+            )
+            .first()
+        )
+        if not issue:
+            raise HTTPException(status_code=404, detail="Issue not found")
+        return issue
+
+    def set_star(self, org_id: UUID, user: User, issue_key: str, starred: bool) -> None:
+        issue = self._visible_issue(org_id, issue_key)
+        self._state_for(issue, user).is_starred = starred
+        self.db.commit()
+
+    def mark_viewed(self, org_id: UUID, user: User, issue_key: str) -> None:
+        issue = self._visible_issue(org_id, issue_key)
+        self._state_for(issue, user).last_viewed_at = datetime.now(timezone.utc)
         self.db.commit()
 
     # ------------------------------------------------------------------ history

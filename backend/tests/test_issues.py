@@ -167,3 +167,55 @@ def test_comment_worklog_history(client):
     # Delete issue
     r = client.delete(f"/api/v1/issues/{ik}", headers=headers)
     assert r.status_code == 204
+
+
+def _mk_issue(client, headers, project, summary, **extra):
+    r = client.post(
+        f"/api/v1/projects/{project['id']}/issues",
+        json={"summary": summary, **extra},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_home_issue_tabs_star_view_search(client):
+    headers = _auth_headers(client)
+    me = client.get("/api/v1/users/me", headers=headers).json()
+    project = _create_project(client, headers, key="HOM")
+    a = _mk_issue(client, headers, project, "Card fails", assignee_id=me["id"])
+    b = _mk_issue(client, headers, project, "Polish AI")
+
+    # Requires auth
+    assert client.get("/api/v1/issues").status_code in (401, 403)
+
+    # Recommended lists everything; assigned only mine; counter matches
+    rec = client.get("/api/v1/issues?tab=recommended", headers=headers).json()
+    assert {i["issue_key"] for i in rec} == {a["issue_key"], b["issue_key"]}
+    assigned = client.get("/api/v1/issues?tab=assigned", headers=headers).json()
+    assert [i["issue_key"] for i in assigned] == [a["issue_key"]]
+    assert client.get("/api/v1/issues/assigned-count", headers=headers).json() == {"count": 1}
+
+    # Starred / viewed start empty
+    assert client.get("/api/v1/issues?tab=starred", headers=headers).json() == []
+    assert client.get("/api/v1/issues?tab=viewed", headers=headers).json() == []
+
+    assert client.put(f"/api/v1/issues/{b['issue_key']}/star", headers=headers).status_code == 204
+    starred = client.get("/api/v1/issues?tab=starred", headers=headers).json()
+    assert [i["issue_key"] for i in starred] == [b["issue_key"]] and starred[0]["is_starred"]
+    assert client.delete(f"/api/v1/issues/{b['issue_key']}/star", headers=headers).status_code == 204
+    assert client.get("/api/v1/issues?tab=starred", headers=headers).json() == []
+
+    assert client.post(f"/api/v1/issues/{a['issue_key']}/view", headers=headers).status_code == 204
+    viewed = client.get("/api/v1/issues?tab=viewed", headers=headers).json()
+    assert [i["issue_key"] for i in viewed] == [a["issue_key"]]
+
+    # Worked on: creator counts
+    worked = client.get("/api/v1/issues?tab=worked_on", headers=headers).json()
+    assert len(worked) == 2
+
+    # Search + validation + unknown issue
+    found = client.get("/api/v1/issues?q=polish", headers=headers).json()
+    assert [i["issue_key"] for i in found] == [b["issue_key"]]
+    assert client.get("/api/v1/issues?tab=bogus", headers=headers).status_code == 422
+    assert client.put("/api/v1/issues/NOPE-1/star", headers=headers).status_code == 404

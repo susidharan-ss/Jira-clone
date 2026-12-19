@@ -108,3 +108,20 @@ class IssueHistoryOut(BaseModel):
     old_value: Optional[str] = None
     new_value: Optional[str] = None
     changed_at: datetime
+
+
+class IssueListItem(BaseModel):
+    """Compact issue row for the home screen / search."""
+
+    id: UUID
+    issue_key: str
+    summary: str
+    issue_type: Optional[str] = None
+    project_id: UUID
+    project_name: str
+    status: Optional[str] = None
+    assignee_id: Optional[UUID] = None
+    assignee_name: Optional[str] = None
+    participants: List[str] = []
+    is_starred: bool = False
+    activity_at: datetime

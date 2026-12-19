@@ -20,6 +20,7 @@ from app.schemas.issue import (
     IssueWorklogCreate,
     IssueWorklogOut,
     IssueHistoryOut,
+    IssueListItem,
 )
 from app.schemas.sprint import IssueReorderBatch
 from app.services.issue import IssueService
@@ -89,6 +90,53 @@ def backlog(
         }
         for issue in issues
     ]
+
+
+@router.get("", response_model=List[IssueListItem])
+def list_issues(
+    current_user: CurrentUser,
+    db: DbSession,
+    tab: str = Query("recommended", description="recommended|assigned|starred|worked_on|viewed"),
+    q: str | None = Query(None, max_length=200, description="Search summary or key"),
+    limit: int = Query(50, ge=1, le=100),
+):
+    """Issues for the home screen tabs and the global search, scoped to the caller's org."""
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return IssueService(db).list_for_home(org.id, current_user, tab=tab, q=q, limit=limit)
+
+
+@router.get("/assigned-count")
+def assigned_count(current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return {"count": IssueService(db).count_assigned(org.id, current_user)}
+
+
+@router.put("/{issue_key}/star", status_code=204)
+def star_issue(issue_key: str, current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    IssueService(db).set_star(org.id, current_user, issue_key, True)
+
+
+@router.delete("/{issue_key}/star", status_code=204)
+def unstar_issue(issue_key: str, current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    IssueService(db).set_star(org.id, current_user, issue_key, False)
+
+
+@router.post("/{issue_key}/view", status_code=204)
+def record_issue_view(issue_key: str, current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    IssueService(db).mark_viewed(org.id, current_user, issue_key)
 
 
 @router.get("/{issue_key}", response_model=IssueOut)
