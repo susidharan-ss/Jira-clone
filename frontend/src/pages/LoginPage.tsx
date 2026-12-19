@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Eye, EyeOff, Info } from "lucide-react"
 
 import { AlertBanner } from "@/components/auth/AlertBanner"
@@ -12,7 +12,8 @@ import {
   SlackIcon,
 } from "@/components/auth/SocialIcons"
 import { login } from "@/lib/api"
-import { Link } from "@/lib/router"
+import { hasSession } from "@/lib/auth"
+import { Link, navigate } from "@/lib/router"
 
 const inputCls =
   "h-10 w-full rounded-[3px] border-2 bg-white px-2 text-sm text-[#172B4D] placeholder:text-[#6B778C] outline-none focus:bg-white focus:border-[#1868DB] focus:ring-2 focus:ring-[#1868DB]/40"
@@ -39,7 +40,10 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [loginError, setLoginError] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [signedIn, setSignedIn] = useState(false)
+
+  useEffect(() => {
+    if (hasSession()) navigate("/home", { replace: true })
+  }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -56,7 +60,7 @@ export default function LoginPage() {
       const store = remember ? localStorage : sessionStorage
       store.setItem("access_token", tokens.access_token)
       store.setItem("refresh_token", tokens.refresh_token)
-      setSignedIn(true)
+      navigate("/home", { replace: true })
     } catch {
       setLoginError(true)
     } finally {
@@ -66,11 +70,6 @@ export default function LoginPage() {
 
   return (
     <AuthLayout heading="Log in to continue">
-          {signedIn ? (
-            <p role="status" className="py-8 text-center text-sm">
-              You are signed in.
-            </p>
-          ) : (
             <form onSubmit={handleSubmit} noValidate className="text-sm">
               {loginError && (
                 <AlertBanner>
@@ -174,7 +173,6 @@ export default function LoginPage() {
                 <Link href="/signup" className={linkCls}>Create an account</Link>
               </p>
             </form>
-          )}
 
           <hr className="my-6 border-[#DFE1E6]" />
           <footer className="text-center text-xs text-[#5E6C84]">

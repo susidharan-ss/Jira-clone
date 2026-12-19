@@ -15,6 +15,13 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalise_email(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr
