@@ -16,8 +16,8 @@ export function AuthLayout({ heading, children }: { heading: string; children: R
     <div className="relative h-[100dvh] overflow-hidden bg-[#FAFBFC] text-left font-sans text-[#172B4D]">
       <LeftIllustration />
       <RightIllustration />
-      <div className="relative z-10 flex h-full items-center justify-center px-4 py-8">
-        <main className="no-scrollbar max-h-full w-full max-w-[400px] overflow-y-auto bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:px-10">
+      <div className="relative z-10 flex h-full items-end justify-center px-4 pb-0 pt-8">
+        <main className="no-scrollbar max-h-[calc(100dvh-2rem)] w-full max-w-[400px] overflow-y-auto bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:px-10">
           <ZenWorkLogo />
           <AuthHeading>{heading}</AuthHeading>
           {children}

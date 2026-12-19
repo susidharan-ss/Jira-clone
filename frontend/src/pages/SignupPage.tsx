@@ -172,7 +172,7 @@ export default function SignupPage() {
 
           <hr className="my-6 border-[#DFE1E6]" />
           <footer className="text-center text-xs text-[#5E6C84]">
-            <ZenWorkLogo size="sm" markColor="#5E6C84" textColor="#5E6C84" className="mb-3" />
+            <ZenWorkLogo size="sm" textColor="#5E6C84" className="mb-3" />
             <p>
               <a
                 href="https://www.atlassian.com/software"
