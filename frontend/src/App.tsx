@@ -1,11 +1,16 @@
-import HomePage from "@/pages/HomePage"
+import { useEffect, useState } from "react"
+
 import LoginPage from "@/pages/LoginPage"
-import SignUpPage from "@/pages/SignUpPage"
-import { useHashRoute } from "@/lib/useHashRoute"
+import SignupPage from "@/pages/SignupPage"
 
 export default function App() {
-  const route = useHashRoute()
-  if (route === "signup") return <SignUpPage />
-  if (route === "login") return <LoginPage />
-  return <HomePage />
+  const [path, setPath] = useState(window.location.pathname)
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname)
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [])
+
+  return path === "/signup" ? <SignupPage /> : <LoginPage />
 }

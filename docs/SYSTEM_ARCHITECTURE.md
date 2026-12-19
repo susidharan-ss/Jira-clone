@@ -171,3 +171,13 @@ frontend/
 - Environment-based configuration via `.env` files.
 - Migrations run on startup (Alembic) or via CLI.
 - Seed script creates super admin + default data for development.
+## Sign-up (`POST /api/v1/auth/signup`)
+
+- Body: `{email, password}` (unknown fields rejected). Email is trimmed and lower-cased. Password: 10-72 bytes, letters and digits, not in `core/common_passwords.py`.
+- **Decision: no account enumeration.** The endpoint returns the same `202 {message}` whether the email is new or already registered, so the UI shows a neutral message and goes to login. The password is hashed (bcrypt) on both paths to keep timing similar. There is no email-sending yet, so a user who re-registers gets no signal other than logging in.
+- Uniqueness is enforced by a `lower(email)` unique index (migration `e1f2a3b4c5d6`; it aborts if existing data has case-only duplicates) and by `IntegrityError` handling.
+- Username is auto-generated (`<local-part>_<random>`) because the column is required.
+- Rate limit: in-process sliding window per IP and per email (`SIGNUP_RATE_LIMIT_*` settings), 429 + `Retry-After`. Per process only; use Redis for multiple workers. Per-email limiting lets someone briefly block a victim's sign-up.
+- Body limit: 4 KB (`SIGNUP_MAX_BODY_BYTES`); 413 if larger, 411 if no Content-Length.
+- Validation errors (422) return only `loc` and `msg`, never the submitted input.
+- `/auth/register` is unchanged and still returns tokens.

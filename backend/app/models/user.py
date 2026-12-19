@@ -3,7 +3,7 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import Boolean, String, Text
+from sqlalchemy import Boolean, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -33,3 +33,7 @@ class User(BaseModel, TimestampMixin, SoftDeleteMixin):
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"
+
+
+# Case-insensitive uniqueness enforced by the database (see Alembic migration).
+Index("uq_users_email_lower", func.lower(User.email), unique=True)
