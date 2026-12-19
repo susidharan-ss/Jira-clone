@@ -40,7 +40,10 @@ app.add_middleware(RequestLogMiddleware)
 
 app.add_middleware(
     BodySizeLimitMiddleware,
-    limits={"/api/v1/auth/signup": settings.SIGNUP_MAX_BODY_BYTES},
+    limits={
+        "/api/v1/auth/signup": settings.SIGNUP_MAX_BODY_BYTES,
+        "/api/v1/auth/password-recovery": settings.RECOVERY_MAX_BODY_BYTES,
+    },
 )
 
 

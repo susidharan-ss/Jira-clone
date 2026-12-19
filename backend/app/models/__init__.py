@@ -25,6 +25,7 @@ from app.models.issue_version import (  # noqa: F401
 from app.models.issue_worklog import IssueWorklog  # noqa: F401
 from app.models.issue_watcher import IssueWatcher  # noqa: F401
 from app.models.organization import Organization  # noqa: F401
+from app.models.password_reset_token import PasswordResetToken  # noqa: F401
 from app.models.permission import Permission  # noqa: F401
 from app.models.priority import Priority  # noqa: F401
 from app.models.project import Project  # noqa: F401
@@ -60,6 +61,7 @@ __all__ = [
     "IssueWorklog",
     "IssueWatcher",
     "Organization",
+    "PasswordResetToken",
     "Permission",
     "Priority",
     "Project",

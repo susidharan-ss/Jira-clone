@@ -1,11 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react"
-import { Eye, EyeOff, Info, TriangleAlert } from "lucide-react"
+import { Eye, EyeOff, Info } from "lucide-react"
 
+import { AlertBanner } from "@/components/auth/AlertBanner"
 import { AtlassianLogo } from "@/components/auth/AtlassianLogo"
-import {
-  LeftIllustration,
-  RightIllustration,
-} from "@/components/auth/LoginIllustrations"
+import { AuthLayout } from "@/components/auth/AuthLayout"
 import {
   AppleIcon,
   GoogleIcon,
@@ -14,6 +12,7 @@ import {
   SlackIcon,
 } from "@/components/auth/SocialIcons"
 import { login } from "@/lib/api"
+import { Link } from "@/lib/router"
 
 const inputCls =
   "h-10 w-full rounded-[3px] border-2 bg-white px-2 text-sm text-[#172B4D] placeholder:text-[#6B778C] outline-none focus:border-[#1868DB] focus:ring-2 focus:ring-[#1868DB]/40"
@@ -66,16 +65,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="fixed inset-0 z-10 overflow-auto bg-[#FAFBFC] text-left font-sans text-[#172B4D]">
-      <LeftIllustration />
-      <RightIllustration />
-      <div className="relative flex min-h-full items-start justify-center px-4 py-8 sm:py-8">
-        <main className="w-full max-w-[400px] bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:px-10">
-          <AtlassianLogo />
-          <h2 className="mb-6 mt-6 text-center text-base font-bold leading-6 tracking-normal text-[#172B4D]">
-            Log in to continue
-          </h2>
-
+    <AuthLayout heading="Log in to continue">
           {signedIn ? (
             <p role="status" className="py-8 text-center text-sm">
               You are signed in.
@@ -83,15 +73,9 @@ export default function LoginPage() {
           ) : (
             <form onSubmit={handleSubmit} noValidate className="text-sm">
               {loginError && (
-                <div
-                  role="alert"
-                  className="mb-4 flex items-start gap-3 rounded-[3px] bg-[#FFF7D6] p-4"
-                >
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#C25100]" aria-hidden="true" />
-                  <p className="text-sm text-[#172B4D]">
-                    Something went wrong while attempting to validate your credentials.
-                  </p>
-                </div>
+                <AlertBanner>
+                  Something went wrong while attempting to validate your credentials.
+                </AlertBanner>
               )}
 
               <label htmlFor="email" className="mb-1 block text-xs font-bold text-[#5E6C84]">
@@ -185,9 +169,9 @@ export default function LoginPage() {
               </div>
 
               <p className="mt-6 text-center">
-                <a href="#" className={linkCls}>Can't log in?</a>
+                <Link href="/cant-login" className={linkCls}>Can't log in?</Link>
                 <span className="mx-2 text-[#5E6C84]">&bull;</span>
-                <a href="#/signup" className={linkCls}>Create an account</a>
+                <Link href="/signup" className={linkCls}>Create an account</Link>
               </p>
             </form>
           )}
@@ -204,8 +188,6 @@ export default function LoginPage() {
               <a href="#" className={linkCls}>User Notice</a>
             </p>
           </footer>
-        </main>
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

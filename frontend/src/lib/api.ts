@@ -69,3 +69,24 @@ export async function signup(email: string, password: string): Promise<string> {
   }
   throw new SignupError("We couldn't create your account. Please try again later.", res.status)
 }
+
+export class RecoveryError extends Error {}
+
+/** POST /auth/password-recovery. Resolves on the generic 200; throws RecoveryError otherwise. */
+export async function requestPasswordRecovery(email: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${API_URL}/auth/password-recovery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    })
+  } catch {
+    throw new RecoveryError("Could not reach the server. Check your connection and try again.")
+  }
+  if (res.ok) return
+  if (res.status === 429) {
+    throw new RecoveryError("Too many attempts. Please wait a few minutes and try again.")
+  }
+  throw new RecoveryError("Something went wrong while sending the recovery link. Please try again later.")
+}

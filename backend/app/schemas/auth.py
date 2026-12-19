@@ -69,3 +69,22 @@ class SignupRequest(BaseModel):
 
 class SignupResponse(BaseModel):
     message: str
+
+
+class PasswordRecoveryRequest(BaseModel):
+    """Public recovery payload. Email is trimmed and lower-cased."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=SIGNUP_EMAIL_MAX_LENGTH)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalise_email(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+
+class PasswordRecoveryResponse(BaseModel):
+    message: str

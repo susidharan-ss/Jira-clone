@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
+  appType: "spa", // serve index.html for /login, /signup, /cant-login (dev and preview)
   plugins: [react()],
   resolve: {
     alias: {
