@@ -87,6 +87,31 @@ def test_signup_success_and_login(client):
     assert r2.status_code == 200, r2.text
 
 
+def test_login_email_is_case_and_space_insensitive(client):
+    creds = {"email": "login.case@example.com", "password": "Sup3rSecretPw"}
+    assert client.post(SIGNUP, json=creds).status_code == 202
+    r = client.post(
+        "/api/v1/auth/login",
+        json={"email": "  Login.Case@Example.COM ", "password": creds["password"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["access_token"]
+
+
+def test_login_wrong_password_and_unknown_email(client):
+    creds = {"email": "login.bad@example.com", "password": "Sup3rSecretPw"}
+    assert client.post(SIGNUP, json=creds).status_code == 202
+    bad = client.post(
+        "/api/v1/auth/login", json={"email": creds["email"], "password": "WrongPass123"}
+    )
+    assert bad.status_code == 401
+    unknown = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nobody.here@example.com", "password": creds["password"]},
+    )
+    assert unknown.status_code == 401
+
+
 def test_signup_normalises_email(client):
     r = client.post(SIGNUP, json={"email": "  Mixed.Case@Example.COM ", "password": GOOD["password"]})
     assert r.status_code == 202

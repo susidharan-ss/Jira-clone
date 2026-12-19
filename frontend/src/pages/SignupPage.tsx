@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ExternalLink, TriangleAlert } from "lucide-react"
 
 import { ZenWorkLogo } from "@/components/auth/ZenWorkLogo"
@@ -18,6 +18,7 @@ const inputCls =
 const linkCls =
   "text-[#1868DB] underline hover:text-[#0C4FB3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB]"
 
+const REDIRECT_SECONDS = 5
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_HINT = "At least 10 characters, with letters and digits. Avoid common passwords."
 
@@ -53,6 +54,22 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [createdMessage, setCreatedMessage] = useState<string | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState(REDIRECT_SECONDS)
+  const loginBtnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (createdMessage === null) return
+    loginBtnRef.current?.focus()
+    // Redirect once after 5 seconds; cleanup also covers the Login button
+    // (unmount) so navigation cannot happen twice.
+    const tick = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000)
+    const redirect = setTimeout(() => navigate("/login"), REDIRECT_SECONDS * 1000)
+    return () => {
+      clearInterval(tick)
+      clearTimeout(redirect)
+    }
+  }, [createdMessage])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -64,8 +81,8 @@ export default function SignupPage() {
 
     setLoading(true)
     try {
-      await signup(email.trim(), password)
-      navigate("/login")
+      const message = await signup(email.trim(), password)
+      setCreatedMessage(message || "Thanks for signing up. You can now log in to continue.")
     } catch (err) {
       if (err instanceof SignupError) {
         setErrors(err.fieldErrors)
@@ -186,6 +203,43 @@ export default function SignupPage() {
               for Jira, Confluence, Trello and more.
             </p>
           </footer>
+
+          {createdMessage !== null && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="created-title"
+                aria-describedby="created-desc"
+                onKeyDown={(e) => {
+                  // Only one focusable control: keep focus on it (simple focus trap).
+                  if (e.key === "Tab") {
+                    e.preventDefault()
+                    loginBtnRef.current?.focus()
+                  }
+                }}
+                className="w-full max-w-sm rounded-[3px] bg-white p-6 text-center text-[#172B4D] shadow-xl"
+              >
+                <h2 id="created-title" className="text-lg font-bold">
+                  Your account has been created
+                </h2>
+                <p id="created-desc" className="mt-2 text-sm">
+                  {createdMessage}
+                </p>
+                <p role="status" className="mt-2 text-xs text-[#5E6C84]">
+                  Redirecting to the login screen in {secondsLeft}s…
+                </p>
+                <button
+                  ref={loginBtnRef}
+                  type="button"
+                  onClick={() => navigate("/login")}
+                  className="mt-4 h-10 w-full rounded-[3px] bg-[#1868DB] text-sm font-bold text-white hover:bg-[#0C55BA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB] focus-visible:ring-offset-2"
+                >
+                  Login
+                </button>
+              </div>
+            </div>
+          )}
     </AuthLayout>
   )
 }

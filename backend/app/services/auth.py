@@ -132,7 +132,7 @@ class AuthService:
         return RECOVERY_MESSAGE
 
     def authenticate(self, email: str, password: str) -> User:
-        user = self.users.get_by_email(email)
+        user = self.users.get_by_email_ci(email)
         if not user or not verify_password(password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
