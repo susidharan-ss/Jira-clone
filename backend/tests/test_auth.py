@@ -294,3 +294,26 @@ def test_recovery_rate_limit_applies_to_unknown_email_too(client):
     r = client.post(RECOVERY, json={"email": "ghost@example.com"})
     assert r.status_code == 429
     assert "Retry-After" in r.headers
+
+
+def _preflight(client, origin):
+    return client.options(
+        "/api/v1/auth/signup",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+
+def test_signup_preflight_allowed_origins(client):
+    for origin in ("http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174"):
+        r = _preflight(client, origin)
+        assert r.status_code == 200, (origin, r.text)
+        assert r.headers["access-control-allow-origin"] == origin
+
+
+def test_signup_preflight_disallowed_origin(client):
+    r = _preflight(client, "http://evil.example.com")
+    assert r.status_code == 400

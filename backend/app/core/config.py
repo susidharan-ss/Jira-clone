@@ -42,11 +42,28 @@ class Settings(BaseSettings):
     RECOVERY_MAX_BODY_BYTES: int = 1024
 
     # CORS (comma-separated in .env)
-    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3000,http://127.0.0.1:3000"
+    )
+    # Non-production only: also allow localhost / 127.0.0.1 on any port (Vite
+    # falls back to 5174+ when 5173 is busy).
+    CORS_DEV_ORIGIN_REGEX: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
     @property
     def cors_origins_list(self) -> List[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        # Origins are compared as exact strings, so drop trailing slashes.
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.CORS_ORIGINS.split(",")
+            if origin.strip()
+        ]
+
+    @property
+    def cors_origin_regex(self) -> str | None:
+        if self.ENVIRONMENT.lower() == "production":
+            return None
+        return self.CORS_DEV_ORIGIN_REGEX or None
 
     model_config = {
         "env_file": ".env",
