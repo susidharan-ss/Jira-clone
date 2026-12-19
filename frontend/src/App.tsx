@@ -5,7 +5,7 @@ import { navigate, useRoute } from "@/lib/router"
 import CantLoginPage from "@/pages/CantLoginPage"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
-import WelcomePage from "@/pages/WelcomePage"
+import HomePage from "@/pages/HomePage"
 
 export default function App() {
   const route = useRoute()
@@ -17,7 +17,7 @@ export default function App() {
   }, [blocked])
 
   if (blocked) return null
-  if (route === "/home") return <WelcomePage />
+  if (route === "/home") return <HomePage />
   if (route === "/signup") return <SignupPage />
   if (route === "/cant-login") return <CantLoginPage />
   return <LoginPage />

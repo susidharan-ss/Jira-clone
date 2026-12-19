@@ -1,3 +1,5 @@
+import { clearSession, getAccessToken, getRefreshToken, storeTokens } from "@/lib/auth"
+
 const API_URL: string =
   import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
 
@@ -90,3 +92,134 @@ export async function requestPasswordRecovery(email: string): Promise<void> {
   }
   throw new RecoveryError("Something went wrong while sending the recovery link. Please try again later.")
 }
+
+// ---------------------------------------------------------------- authenticated API
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number
+  ) {
+    super(message)
+  }
+}
+
+let refreshing: Promise<boolean> | null = null
+
+/** Exchange the refresh token for a new access token. False when it can't. */
+function refreshAccessToken(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const refresh = getRefreshToken()
+    if (!refresh) return false
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refresh }),
+      })
+      if (!res.ok) return false
+      const data = (await res.json()) as { access_token: string; refresh_token?: string }
+      storeTokens(data.access_token, data.refresh_token)
+      return true
+    } catch {
+      return false
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+/** Fired when the session is unrecoverable (401 after a refresh attempt). */
+export const SESSION_EXPIRED_EVENT = "app:session-expired"
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+        Authorization: `Bearer ${getAccessToken() ?? ""}`,
+      },
+    })
+  } catch {
+    throw new ApiError("Could not reach the server. Check your connection and try again.", 0)
+  }
+  if (res.status === 401 && retry && (await refreshAccessToken())) {
+    return request<T>(path, init, false)
+  }
+  if (res.status === 401) {
+    clearSession()
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    throw new ApiError("Your session has expired. Please log in again.", 401)
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { detail?: unknown } | null
+    const detail = typeof body?.detail === "string" ? body.detail : "Something went wrong."
+    throw new ApiError(detail, res.status)
+  }
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+export interface Me {
+  id: string
+  email: string
+  username: string
+  full_name: string | null
+}
+
+export interface Project {
+  id: string
+  name: string
+  key: string
+  project_type: string
+  category: string | null
+  is_archived: boolean
+}
+
+export type HomeTab = "recommended" | "assigned" | "starred" | "worked_on" | "viewed"
+
+export interface IssueListItem {
+  id: string
+  issue_key: string
+  summary: string
+  issue_type: string | null
+  project_id: string
+  project_name: string
+  status: string | null
+  assignee_id: string | null
+  assignee_name: string | null
+  participants: string[]
+  is_starred: boolean
+  activity_at: string
+}
+
+export interface LookupItem {
+  id: string
+  name: string
+}
+
+export const getMe = () => request<Me>("/users/me")
+export const getProjects = () => request<Project[]>("/projects")
+export const getIssues = (tab: HomeTab, q?: string) =>
+  request<IssueListItem[]>(
+    `/issues?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ""}&limit=50`
+  )
+export const getAssignedCount = () => request<{ count: number }>("/issues/assigned-count")
+export const starIssue = (key: string) => request<void>(`/issues/${key}/star`, { method: "PUT" })
+export const unstarIssue = (key: string) => request<void>(`/issues/${key}/star`, { method: "DELETE" })
+export const recordView = (key: string) => request<void>(`/issues/${key}/view`, { method: "POST" })
+export const getIssueTypes = () => request<LookupItem[]>("/issue-types")
+export const createIssue = (projectId: string, body: { summary: string; issue_type_id?: string }) =>
+  request<{ issue_key: string }>(`/projects/${projectId}/issues`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  })
+export const logout = () =>
+  request<void>("/auth/logout", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: getRefreshToken() }),
+  }).catch(() => undefined)

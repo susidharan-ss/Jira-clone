@@ -17,6 +17,7 @@ from app.models.issue_label import IssueLabel, IssueLabelLink  # noqa: F401
 from app.models.issue_link import IssueLink  # noqa: F401
 from app.models.issue_status import IssueStatus  # noqa: F401
 from app.models.issue_type import IssueType  # noqa: F401
+from app.models.issue_user_state import IssueUserState  # noqa: F401
 from app.models.issue_version import (  # noqa: F401
     AffectedVersionLink,
     FixVersionLink,
@@ -57,6 +58,7 @@ __all__ = [
     "IssueLink",
     "IssueStatus",
     "IssueType",
+    "IssueUserState",
     "IssueVersion",
     "IssueWorklog",
     "IssueWatcher",
