@@ -1,13 +1,13 @@
+import zenworkMark from "@/assets/zenwork-mark.png"
+
 interface ZenWorkLogoProps {
   className?: string
-  markColor?: string
   textColor?: string
   size?: "lg" | "sm"
 }
 
 export function ZenWorkLogo({
   className = "",
-  markColor = "#1868DB",
   textColor = "#1868DB",
   size = "lg",
 }: ZenWorkLogoProps) {
@@ -17,18 +17,11 @@ export function ZenWorkLogo({
       className={`flex items-center justify-center gap-2 ${className}`}
       aria-label="ZenWork"
     >
-      <svg
-        viewBox="0 0 32 32"
-        className={lg ? "h-8 w-8" : "h-5 w-5"}
-        fill="none"
-        stroke={markColor}
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M6 7h20L6 25h20" />
-      </svg>
+      <img
+        src={zenworkMark}
+        alt=""
+        className={`w-auto object-contain ${lg ? "h-8" : "h-5"}`}
+      />
       <span
         className={`font-extrabold uppercase tracking-wider ${
           lg ? "text-[32px] leading-8" : "text-xl leading-5"
