@@ -187,7 +187,7 @@ export default function LoginPage() {
               <p className="mt-6 text-center">
                 <a href="#" className={linkCls}>Can't log in?</a>
                 <span className="mx-2 text-[#5E6C84]">&bull;</span>
-                <a href="/signup" className={linkCls}>Create an account</a>
+                <a href="#/signup" className={linkCls}>Create an account</a>
               </p>
             </form>
           )}
