@@ -3,10 +3,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.database import SessionLocal
-from app.core.rate_limit import signup_rate_limit
+from app.core.rate_limit import recovery_rate_limit, signup_rate_limit
 from app.core.security import create_access_token
 from app.schemas.auth import (
     LoginRequest,
+    PasswordRecoveryRequest,
+    PasswordRecoveryResponse,
     RegisterRequest,
     SignupRequest,
     SignupResponse,
@@ -62,6 +64,16 @@ def login(payload: LoginRequest, db=Depends(get_db)):
 def refresh(payload: TokenRefresh, db=Depends(get_db)):
     service = AuthService(db)
     return service.refresh_access_token(payload.refresh_token)
+
+
+@router.post(
+    "/password-recovery",
+    response_model=PasswordRecoveryResponse,
+    dependencies=[Depends(recovery_rate_limit)],
+)
+def password_recovery(payload: PasswordRecoveryRequest, db=Depends(get_db)):
+    # Same generic 200 whether or not the account exists (no enumeration).
+    return PasswordRecoveryResponse(message=AuthService(db).request_password_recovery(payload.email))
 
 
 @router.post("/forgot-password", status_code=204)

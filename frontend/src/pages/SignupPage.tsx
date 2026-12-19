@@ -2,10 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { ExternalLink, TriangleAlert } from "lucide-react"
 
 import { AtlassianLogo } from "@/components/auth/AtlassianLogo"
-import {
-  LeftIllustration,
-  RightIllustration,
-} from "@/components/auth/LoginIllustrations"
+import { AuthLayout } from "@/components/auth/AuthLayout"
 import {
   AppleIcon,
   GoogleIcon,
@@ -13,6 +10,7 @@ import {
   SlackIcon,
 } from "@/components/auth/SocialIcons"
 import { SignupError, signup } from "@/lib/api"
+import { Link, navigate } from "@/lib/router"
 
 const inputCls =
   "h-10 w-full rounded-[3px] border bg-white px-2 text-sm text-[#172B4D] placeholder:text-[#6B778C] outline-none focus:border-[#1868DB] focus:ring-2 focus:ring-[#1868DB]/40"
@@ -67,8 +65,7 @@ export default function SignupPage() {
     setLoading(true)
     try {
       await signup(email.trim(), password)
-      // Full navigation to the login route after success.
-      window.location.assign("/login")
+      navigate("/login")
     } catch (err) {
       if (err instanceof SignupError) {
         setErrors(err.fieldErrors)
@@ -81,16 +78,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="fixed inset-0 z-10 overflow-auto bg-[#FAFBFC] text-left font-sans text-[#172B4D]">
-      <LeftIllustration />
-      <RightIllustration />
-      <div className="relative z-10 flex min-h-full items-start justify-center sm:px-4 sm:pt-[50px] sm:pb-8">
-        <main className="w-full bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:max-w-[400px] sm:px-10">
-          <AtlassianLogo />
-          <h1 className="mb-6 mt-6 text-center text-base font-bold leading-6 text-[#172B4D]">
-            Sign up to continue
-          </h1>
-
+    <AuthLayout heading="Sign up to continue">
           <form onSubmit={handleSubmit} noValidate className="text-sm">
             {formError && (
               <div role="alert" className="mb-4 flex items-start gap-3 rounded-[3px] bg-[#FFEBE6] p-4">
@@ -176,9 +164,9 @@ export default function SignupPage() {
             </div>
 
             <p className="mt-6 text-center">
-              <a href="/login" className={linkCls.replace("underline", "")}>
+              <Link href="/login" className={linkCls.replace("underline", "")}>
                 Already have an Atlassian account? Log in
-              </a>
+              </Link>
             </p>
           </form>
 
@@ -198,8 +186,6 @@ export default function SignupPage() {
               for Jira, Confluence, Trello and more.
             </p>
           </footer>
-        </main>
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

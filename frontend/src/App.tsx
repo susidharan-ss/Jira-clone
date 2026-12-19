@@ -1,16 +1,11 @@
-import { useEffect, useState } from "react"
-
+import { useRoute } from "@/lib/router"
+import CantLoginPage from "@/pages/CantLoginPage"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
 
 export default function App() {
-  const [path, setPath] = useState(window.location.pathname)
-
-  useEffect(() => {
-    const onPop = () => setPath(window.location.pathname)
-    window.addEventListener("popstate", onPop)
-    return () => window.removeEventListener("popstate", onPop)
-  }, [])
-
-  return path === "/signup" ? <SignupPage /> : <LoginPage />
+  const route = useRoute()
+  if (route === "/signup") return <SignupPage />
+  if (route === "/cant-login") return <CantLoginPage />
+  return <LoginPage />
 }

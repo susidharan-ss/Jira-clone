@@ -197,3 +197,100 @@ def test_signup_rate_limit_per_ip(client):
         assert r.status_code == 202
     r = client.post(SIGNUP, json={**GOOD, "email": "one.more@example.com"})
     assert r.status_code == 429
+
+
+# ------------------------------------------------------- password recovery
+
+RECOVERY = "/api/v1/auth/password-recovery"
+
+
+def _tokens_for(email):
+    from sqlalchemy import func
+    from app.core.database import SessionLocal
+    from app.models.password_reset_token import PasswordResetToken
+    from app.models.user import User
+
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(PasswordResetToken)
+            .join(User, User.id == PasswordResetToken.user_id)
+            .filter(func.lower(User.email) == email.lower())
+            .order_by(PasswordResetToken.created_at, PasswordResetToken.id)
+            .all()
+        )
+        db.expunge_all()
+        return rows
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def captured_tokens(monkeypatch):
+    import app.services.auth as auth_service
+
+    sent = []
+    monkeypatch.setattr(auth_service, "deliver_recovery_token", lambda user, token: sent.append(token))
+    return sent
+
+
+def test_recovery_response_is_identical_for_known_and_unknown(client, captured_tokens):
+    client.post(SIGNUP, json=GOOD)
+    known = client.post(RECOVERY, json={"email": GOOD["email"]})
+    unknown = client.post(RECOVERY, json={"email": "nobody@example.com"})
+    assert known.status_code == unknown.status_code == 200
+    assert known.json() == unknown.json()
+    assert len(captured_tokens) == 1
+    assert _tokens_for("nobody@example.com") == []
+
+
+def test_recovery_normalises_email_and_stores_only_hash(client, captured_tokens):
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+
+    client.post(SIGNUP, json=GOOD)
+    r = client.post(RECOVERY, json={"email": "  NEW.User@Example.COM "})
+    assert r.status_code == 200
+    (token,) = captured_tokens
+    assert len(token) >= 43  # 32 random bytes, url-safe base64
+    (row,) = _tokens_for(GOOD["email"])
+    assert row.token_hash == hashlib.sha256(token.encode()).hexdigest()
+    assert token not in row.token_hash and row.used_at is None
+    remaining = row.expires_at - datetime.now(timezone.utc)
+    assert timedelta(minutes=29) < remaining <= timedelta(minutes=30)
+    assert token not in r.text
+
+
+def test_recovery_new_token_invalidates_older(client, captured_tokens):
+    client.post(SIGNUP, json=GOOD)
+    client.post(RECOVERY, json={"email": GOOD["email"]})
+    client.post(RECOVERY, json={"email": GOOD["email"]})
+    rows = _tokens_for(GOOD["email"])
+    assert len(rows) == 2
+    assert sorted(r.used_at is not None for r in rows) == [False, True]
+    assert captured_tokens[0] != captured_tokens[1]
+
+
+@pytest.mark.parametrize("body", [{}, {"email": "not-an-email"}, {"email": "a@b.co", "x": 1}])
+def test_recovery_rejects_bad_payload(client, body):
+    assert client.post(RECOVERY, json=body).status_code == 422
+
+
+def test_recovery_does_not_log_token_or_email(client, caplog, captured_tokens):
+    import logging
+
+    client.post(SIGNUP, json=GOOD)
+    with caplog.at_level(logging.DEBUG):
+        client.post(RECOVERY, json={"email": GOOD["email"]})
+    assert captured_tokens[0] not in caplog.text
+    assert GOOD["email"] not in caplog.text
+
+
+def test_recovery_rate_limit_applies_to_unknown_email_too(client):
+    from app.core.config import settings
+
+    for _ in range(settings.RECOVERY_RATE_LIMIT_PER_EMAIL):
+        assert client.post(RECOVERY, json={"email": "ghost@example.com"}).status_code == 200
+    r = client.post(RECOVERY, json={"email": "ghost@example.com"})
+    assert r.status_code == 429
+    assert "Retry-After" in r.headers

@@ -20,13 +20,13 @@ export default function HomePage() {
         <div className="flex items-center gap-3">
           <Bell className="h-4 w-4 text-[#5E6C84]" aria-hidden="true" />
           <a
-            href="#/login"
+            href="/login"
             className="rounded-[3px] px-3 py-1.5 text-sm font-medium text-[#172B4D] hover:bg-[#F4F5F7]"
           >
             Log in
           </a>
           <a
-            href="#/signup"
+            href="/signup"
             className="rounded-[3px] bg-[#1868DB] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#0C55BA]"
           >
             Sign Up
@@ -52,7 +52,7 @@ export default function HomePage() {
             Plan, track and ship work with your team.
           </p>
           <a
-            href="#/signup"
+            href="/signup"
             className="inline-block rounded-[3px] bg-[#1868DB] px-4 py-2 text-sm font-bold text-white hover:bg-[#0C55BA]"
           >
             Sign Up

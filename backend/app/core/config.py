@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     SIGNUP_RATE_LIMIT_WINDOW_SECONDS: int = 900
     SIGNUP_MAX_BODY_BYTES: int = 4096
 
+    # Password recovery
+    RECOVERY_TOKEN_BYTES: int = 32
+    RECOVERY_TOKEN_TTL_MINUTES: int = 30
+    RECOVERY_RATE_LIMIT_PER_IP: int = 10
+    RECOVERY_RATE_LIMIT_PER_EMAIL: int = 3
+    RECOVERY_RATE_LIMIT_WINDOW_SECONDS: int = 900
+    RECOVERY_MAX_BODY_BYTES: int = 1024
+
     # CORS (comma-separated in .env)
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 

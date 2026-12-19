@@ -1,14 +1,16 @@
 """Authentication service."""
 
+import hashlib
 import logging
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -18,12 +20,28 @@ from app.core.security import (
 )
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.repositories.password_reset import PasswordResetRepository
 from app.repositories.user import UserRepository
 from app.schemas.token import Token
 
 logger = logging.getLogger("taskflow.auth")
 
 SIGNUP_MESSAGE = "Thanks for signing up. You can now log in to continue."
+RECOVERY_MESSAGE = (
+    "If an account exists for this email, we've sent a recovery link."
+)
+
+
+def _hash_recovery_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def deliver_recovery_token(user: User, token: str) -> None:
+    """Hand the raw recovery token to the user (e.g. by email).
+
+    No mail sender exists in this project yet, so this is intentionally a
+    no-op hook. It must never log or persist the raw token.
+    """
 
 
 def _generate_username(email: str) -> str:
@@ -85,6 +103,33 @@ class AuthService:
                     return SIGNUP_MESSAGE
         logger.error("Sign-up failed after retries")
         raise HTTPException(status_code=500, detail="Could not complete sign-up")
+
+    def request_password_recovery(self, email: str) -> str:
+        """Create a single-use recovery token if the account exists.
+
+        Always returns the same message (email already normalised), and never
+        raises for account-specific failures, so the response cannot be used
+        to find out who has an account. Only a SHA-256 hash of the token is
+        stored; a new token invalidates the user's older ones.
+        """
+        try:
+            user = self.users.get_by_email_ci(email)
+            if user and user.is_active:
+                token = secrets.token_urlsafe(settings.RECOVERY_TOKEN_BYTES)
+                tokens = PasswordResetRepository(self.db)
+                tokens.invalidate_for_user(user.id)
+                tokens.add(
+                    user.id,
+                    _hash_recovery_token(token),
+                    datetime.now(timezone.utc)
+                    + timedelta(minutes=settings.RECOVERY_TOKEN_TTL_MINUTES),
+                )
+                self.db.commit()
+                deliver_recovery_token(user, token)
+        except Exception:
+            self.db.rollback()
+            logger.error("Password recovery processing failed")
+        return RECOVERY_MESSAGE
 
     def authenticate(self, email: str, password: str) -> User:
         user = self.users.get_by_email(email)
