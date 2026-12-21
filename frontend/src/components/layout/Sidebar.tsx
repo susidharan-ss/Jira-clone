@@ -1,20 +1,9 @@
+import { Clock, MoreHorizontal, Plus, Star, Workflow } from "lucide-react"
+
 import {
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  Filter,
-  Grid2x2,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
-  Plus,
-  Rocket,
-  Settings2,
-  SquareUser,
-  Star,
-  Users,
-  Workflow,
-} from "lucide-react"
+  AppsIcon, ChevronIcon, CustomiseIcon, DashboardsIcon, ExternalIcon, FiltersIcon,
+  ForYouIcon, MoreSpacesIcon, RecentIcon, SpacesIcon, StarredIcon, TeamsIcon,
+} from "./sidebarIcons"
 
 import type { IssueListItem, Project } from "@/lib/api"
 
@@ -29,7 +18,7 @@ interface Props {
 }
 
 const row =
-  "flex h-8 w-full items-center gap-2 rounded px-2 text-left text-sm text-[#292A2E] hover:bg-[#091E420F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB]"
+  "flex h-8 w-full items-center gap-2 rounded px-2 text-left text-sm font-normal leading-5 tracking-normal text-[#292A2E] hover:bg-[#091E420F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB]"
 const sectionLabel = "px-2 pb-1 pt-3 text-xs font-semibold text-[#44546F]"
 
 function Try() {
@@ -42,7 +31,7 @@ export function Sidebar({
   const active = projects.filter((p) => !p.is_archived)
   const soon = (what: string) => () => notify(`${what} isn't available in TaskFlow yet.`)
   return (
-    <nav aria-label="Primary" className="flex h-full w-80 flex-col border-r border-[#DCDFE4] bg-white">
+    <nav aria-label="Primary" className="flex h-full w-80 flex-col font-[Inter,system-ui,sans-serif] text-sm tracking-normal border-r border-[#DCDFE4] bg-white">
       <div className="flex-1 overflow-y-auto px-3 py-3">
         <button
           type="button"
@@ -50,26 +39,26 @@ export function Sidebar({
           className={`${row} bg-[#E9F2FF] font-medium text-[#1868DB]`}
           aria-current="page"
         >
-          <SquareUser className="h-4 w-4" /> For you
+          <ForYouIcon /> For you
         </button>
         <button type="button" className={row} onClick={() => onSelectTab("viewed")}>
-          <Clock className="h-4 w-4" /> Recent
-          <ChevronRight className="ml-auto h-4 w-4 text-[#626F86]" />
+          <RecentIcon /> Recent
+          <ChevronIcon />
         </button>
         <button type="button" className={row} onClick={() => onSelectTab("starred")}>
-          <Star className="h-4 w-4" /> Starred
-          <ChevronRight className="ml-auto h-4 w-4 text-[#626F86]" />
+          <StarredIcon /> Starred
+          <ChevronIcon />
         </button>
         <button type="button" className={row} onClick={soon("Apps")}>
-          <LayoutGrid className="h-4 w-4" /> Apps
+          <AppsIcon /> Apps
         </button>
         <div className={`${row} cursor-default`}>
-          <Rocket className="h-4 w-4" /> Spaces
+          <SpacesIcon /> Spaces
           <button type="button" aria-label="Create space" onClick={onCreateProject} className="ml-auto rounded p-1 hover:bg-[#091E420F]">
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-[#505258]" strokeWidth={1.5} />
           </button>
           <button type="button" aria-label="More space actions" onClick={soon("Space actions")} className="rounded p-1 hover:bg-[#091E420F]">
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreHorizontal className="h-4 w-4 text-[#505258]" strokeWidth={1.5} />
           </button>
         </div>
 
@@ -85,8 +74,8 @@ export function Sidebar({
         ))}
         {active.length > 5 && (
           <button type="button" className={`${row} pl-4`} onClick={soon("The spaces directory")}>
-            <List className="h-4 w-4" /> More spaces
-            <ChevronRight className="ml-auto h-4 w-4 text-[#626F86]" />
+            <MoreSpacesIcon /> More spaces
+            <ChevronIcon />
           </button>
         )}
         {starred.length > 0 && <p className={sectionLabel}>Starred</p>}
@@ -109,22 +98,22 @@ export function Sidebar({
           <Workflow className="h-4 w-4 text-[#5E4DB2]" /> Create a roadmap <Try />
         </button>
         <button type="button" className={row} onClick={soon("Filters")}>
-          <Filter className="h-4 w-4" /> Filters
+          <FiltersIcon /> Filters
         </button>
         <button type="button" className={row} onClick={soon("Dashboards")}>
-          <Grid2x2 className="h-4 w-4" /> Dashboards
+          <DashboardsIcon /> Dashboards
         </button>
         <div className="h-4" />
         <button type="button" className={row} onClick={soon("Assets")}>
-          <LayoutGrid className="h-4 w-4" /> Assets <Try />
+          <AppsIcon /> Assets <Try />
         </button>
         <button type="button" className={row} onClick={soon("Teams")}>
-          <Users className="h-4 w-4" /> Teams
-          <ExternalLink className="ml-auto h-4 w-4 text-[#626F86]" />
+          <TeamsIcon /> Teams
+          <ExternalIcon />
         </button>
         <div className="h-3" />
         <button type="button" className={row} onClick={soon("Sidebar customisation")}>
-          <Settings2 className="h-4 w-4" /> Customise sidebar
+          <CustomiseIcon /> Customise sidebar
         </button>
       </div>
       <div className="border-t border-[#DCDFE4] p-3">
