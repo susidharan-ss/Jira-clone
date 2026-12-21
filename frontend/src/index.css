@@ -146,3 +146,13 @@ input:-webkit-autofill:focus {
   -webkit-text-fill-color: #172b4d;
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* Dark theme for the signed-in home layout. The layout uses fixed light colours,
+   so the dark theme inverts it; avatars are inverted back to keep their colours. */
+.tf-dark {
+  filter: invert(1) hue-rotate(180deg);
+  color-scheme: dark;
+}
+.tf-dark .tf-keep {
+  filter: invert(1) hue-rotate(180deg);
+}

@@ -4,7 +4,7 @@ export function Avatar({ name, size = 24 }: { name: string; size?: number }) {
   return (
     <span
       title={name}
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
+      className="tf-keep inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
       style={{
         width: size,
         height: size,
