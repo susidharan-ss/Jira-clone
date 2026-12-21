@@ -198,6 +198,8 @@ export function TopBar({ me, onToggleSidebar, onCreate, onLogout, onOpenIssue, n
               onTheme={onTheme}
               onSettings={openSettings}
               onLogout={onLogout}
+              onClose={() => setMenuOpen(false)}
+              notify={notify}
             />
           )}
         </div>
