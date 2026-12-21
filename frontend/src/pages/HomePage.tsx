@@ -4,6 +4,7 @@ import { CheckSquare, MessageSquare, Star } from "lucide-react"
 import { Avatar } from "@/components/layout/Avatar"
 import { CreateIssueDialog } from "@/components/layout/CreateIssueDialog"
 import { Sidebar } from "@/components/layout/Sidebar"
+import { SettingsDialog } from "@/components/layout/SettingsDialog"
 import { TopBar } from "@/components/layout/TopBar"
 import { recencyGroup, relativeTime } from "@/components/layout/util"
 import {
@@ -22,6 +23,7 @@ import {
   type Project,
 } from "@/lib/api"
 import { clearSession } from "@/lib/auth"
+import { useTheme } from "@/lib/theme"
 import { navigate } from "@/lib/router"
 
 const TABS: { id: HomeTab; label: string }[] = [
@@ -42,6 +44,8 @@ const EMPTY: Record<HomeTab, string> = {
 
 export default function HomePage() {
   const [me, setMe] = useState<Me | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const { choice: theme, setChoice: setTheme, darkClass } = useTheme()
   const [projects, setProjects] = useState<Project[]>([])
   const [tab, setTab] = useState<HomeTab>("worked_on")
   const [issues, setIssues] = useState<IssueListItem[] | null>(null)
@@ -136,7 +140,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-white text-left font-sans text-[#292A2E]">
+    <div className={`fixed inset-0 flex flex-col overflow-hidden bg-white text-left font-sans text-[#292A2E] ${darkClass}`}>
       <TopBar
         me={me}
         onToggleSidebar={() => setSidebarOpen((o) => !o)}
@@ -144,7 +148,11 @@ export default function HomePage() {
         onLogout={handleLogout}
         onOpenIssue={openIssue}
         notify={notify}
+        theme={theme}
+        onTheme={setTheme}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
+      {settingsOpen && <SettingsDialog me={me} onSaved={setMe} onClose={() => setSettingsOpen(false)} />}
       <div className="relative flex min-h-0 flex-1">
         {sidebarOpen && (
           <>

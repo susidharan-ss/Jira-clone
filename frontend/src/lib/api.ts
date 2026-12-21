@@ -223,3 +223,5 @@ export const logout = () =>
     method: "POST",
     body: JSON.stringify({ refresh_token: getRefreshToken() }),
   }).catch(() => undefined)
+export const updateMe = (body: { full_name: string }) =>
+  request<Me>("/users/me", { method: "PATCH", body: JSON.stringify(body) })

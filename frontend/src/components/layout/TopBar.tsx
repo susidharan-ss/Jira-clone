@@ -11,7 +11,9 @@ import {
   Settings,
 } from "lucide-react"
 
+import { AccountMenu } from "@/components/layout/AccountMenu"
 import { Avatar } from "@/components/layout/Avatar"
+import type { ThemeChoice } from "@/lib/theme"
 import { getIssues, type IssueListItem, type Me } from "@/lib/api"
 
 interface Props {
@@ -21,6 +23,9 @@ interface Props {
   onLogout: () => void
   onOpenIssue: (issue: IssueListItem) => void
   notify: (message: string) => void
+  theme: ThemeChoice
+  onTheme: (t: ThemeChoice) => void
+  onOpenSettings: () => void
 }
 
 function useOutsideClose(open: boolean, close: () => void) {
@@ -44,15 +49,23 @@ function useOutsideClose(open: boolean, close: () => void) {
 const iconBtn =
   "flex h-8 w-8 items-center justify-center rounded text-[#44546F] hover:bg-[#091E420F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB]"
 
-export function TopBar({ me, onToggleSidebar, onCreate, onLogout, onOpenIssue, notify }: Props) {
+export function TopBar({ me, onToggleSidebar, onCreate, onLogout, onOpenIssue, notify, theme, onTheme, onOpenSettings }: Props) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<IssueListItem[] | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const searchRef = useOutsideClose(searchOpen, () => setSearchOpen(false))
-  const menuRef = useOutsideClose(menuOpen, () => setMenuOpen(false))
+  const avatarBtn = useRef<HTMLButtonElement>(null)
+  const menuRef = useOutsideClose(menuOpen, () => {
+    setMenuOpen(false)
+    avatarBtn.current?.focus()
+  })
   const name = me?.full_name || me?.username || "?"
+  const openSettings = () => {
+    setMenuOpen(false)
+    onOpenSettings()
+  }
 
   useEffect(() => {
     const q = query.trim()
@@ -163,12 +176,13 @@ export function TopBar({ me, onToggleSidebar, onCreate, onLogout, onOpenIssue, n
         <button type="button" aria-label="Help" className={iconBtn} onClick={() => notify("Help centre is not available yet.")}>
           <CircleHelp className="h-5 w-5" />
         </button>
-        <button type="button" aria-label="Settings" className={iconBtn} onClick={() => notify("Settings are not available yet.")}>
+        <button type="button" aria-label="Settings" className={iconBtn} onClick={openSettings}>
           <Settings className="h-5 w-5" />
         </button>
         <div className="relative" ref={menuRef}>
           <button
             type="button"
+            ref={avatarBtn}
             aria-label="Account menu"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
@@ -178,20 +192,13 @@ export function TopBar({ me, onToggleSidebar, onCreate, onLogout, onOpenIssue, n
             <Avatar name={name} size={28} />
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 top-10 z-30 w-64 rounded border border-[#DCDFE4] bg-white py-2 shadow-lg">
-              <div className="border-b border-[#DCDFE4] px-4 pb-2">
-                <p className="truncate text-sm font-semibold text-[#292A2E]">{name}</p>
-                <p className="truncate text-xs text-[#626F86]">{me?.email}</p>
-              </div>
-              <button
-                role="menuitem"
-                type="button"
-                onClick={onLogout}
-                className="mt-1 w-full px-4 py-2 text-left text-sm text-[#292A2E] hover:bg-[#091E420F]"
-              >
-                Log out
-              </button>
-            </div>
+            <AccountMenu
+              me={me}
+              theme={theme}
+              onTheme={onTheme}
+              onSettings={openSettings}
+              onLogout={onLogout}
+            />
           )}
         </div>
       </div>
