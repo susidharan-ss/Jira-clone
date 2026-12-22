@@ -8,13 +8,11 @@ import { SettingsDialog } from "@/components/layout/SettingsDialog"
 import { TopBar } from "@/components/layout/TopBar"
 import { recencyGroup, relativeTime } from "@/components/layout/util"
 import {
-  SESSION_EXPIRED_EVENT,
   getAssignedCount,
   getIssues,
   getMe,
   getProjects,
   logout,
-  recordView,
   starIssue,
   unstarIssue,
   type HomeTab,
@@ -24,7 +22,7 @@ import {
 } from "@/lib/api"
 import { clearSession } from "@/lib/auth"
 import { useTheme } from "@/lib/theme"
-import { navigate } from "@/lib/router"
+import { Link, navigate } from "@/lib/router"
 
 const TABS: { id: HomeTab; label: string }[] = [
   { id: "recommended", label: "Recommended" },
@@ -68,12 +66,6 @@ export default function HomePage() {
     return () => clearTimeout(t)
   }, [notice])
 
-  useEffect(() => {
-    const expired = () => navigate("/login", { replace: true })
-    window.addEventListener(SESSION_EXPIRED_EVENT, expired)
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired)
-  }, [])
-
   // Static data: profile, spaces.
   useEffect(() => {
     getMe().then(setMe).catch(() => undefined)
@@ -107,15 +99,7 @@ export default function HomePage() {
     navigate("/login", { replace: true })
   }
 
-  async function openIssue(issue: IssueListItem) {
-    try {
-      await recordView(issue.issue_key)
-      setNotice(`${issue.issue_key} recorded in Viewed. Issue detail pages are coming soon.`)
-      setReload((n) => n + 1)
-    } catch (e) {
-      setNotice((e as Error).message)
-    }
-  }
+  const openIssue = (issue: IssueListItem) => navigate(`/issues/${issue.issue_key}`)
 
   async function toggleStar(issue: IssueListItem) {
     try {
@@ -251,12 +235,12 @@ export default function HomePage() {
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#E9F2FF] text-[#1868DB]">
                               {i.issue_type === "Task" ? <CheckSquare className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
                             </span>
-                            <button type="button" onClick={() => openIssue(i)} className="min-w-0 flex-1 text-left">
+                            <Link href={`/issues/${i.issue_key}`} className="min-w-0 flex-1 text-left">
                               <span className="block truncate text-sm">{i.summary}</span>
                               <span className="block truncate text-xs text-[#626F86]">
                                 {[i.issue_type, i.issue_key, i.project_name].filter(Boolean).join(" • ")}
                               </span>
-                            </button>
+                            </Link>
                             <button
                               type="button"
                               aria-label={i.is_starred ? `Unstar ${i.issue_key}` : `Star ${i.issue_key}`}

@@ -225,3 +225,74 @@ export const logout = () =>
   }).catch(() => undefined)
 export const updateMe = (body: { full_name: string }) =>
   request<Me>("/users/me", { method: "PATCH", body: JSON.stringify(body) })
+
+// ---------------------------------------------------------------- issue detail
+
+export interface Issue {
+  id: string
+  project_id: string
+  issue_key: string
+  summary: string
+  description: string | null
+  status_id: string | null
+  priority_id: string | null
+  assignee_id: string | null
+  reporter_id: string | null
+  start_date: string | null
+  due_date: string | null
+  time_spent_minutes: number
+  created_at: string
+  updated_at: string
+}
+
+export interface IssueComment {
+  id: string
+  author_id: string | null
+  body: string
+  created_at: string
+}
+
+export interface IssueWorklog {
+  id: string
+  user_id: string | null
+  time_spent_minutes: number
+  comment: string | null
+  started_at: string
+}
+
+export interface IssueHistoryEntry {
+  id: string
+  user_id: string | null
+  field: string
+  old_value: string | null
+  new_value: string | null
+  changed_at: string
+}
+
+export interface ProjectMember {
+  user_id: string
+  user_username: string
+}
+
+export const getIssue = (key: string) => request<Issue>(`/issues/${key}`)
+/** The home-list row for one issue: it carries the star flag and names that getIssue lacks. */
+export const getIssueListItem = (key: string) =>
+  request<IssueListItem[]>(`/issues?q=${encodeURIComponent(key)}&limit=100`).then(
+    (items) => items.find((i) => i.issue_key === key) ?? null
+  )
+export const getIssueStatuses = () => request<LookupItem[]>("/issue-statuses")
+export const getPriorities = () => request<LookupItem[]>("/priorities")
+export const getProjectMembers = (projectId: string) =>
+  request<ProjectMember[]>(`/projects/${projectId}/members`)
+export const getComments = (key: string) => request<IssueComment[]>(`/issues/${key}/comments`)
+export const addComment = (key: string, body: string) =>
+  request<IssueComment>(`/issues/${key}/comments`, { method: "POST", body: JSON.stringify({ body }) })
+export const getWorklogs = (key: string) => request<IssueWorklog[]>(`/issues/${key}/worklogs`)
+export const addWorklog = (key: string, body: { time_spent_minutes: number; comment?: string }) =>
+  request<IssueWorklog>(`/issues/${key}/worklogs`, { method: "POST", body: JSON.stringify(body) })
+export const getHistory = (key: string) => request<IssueHistoryEntry[]>(`/issues/${key}/history`)
+export const transitionIssue = (key: string, statusId: string) =>
+  request<Issue>(`/issues/${key}/transition`, {
+    method: "POST",
+    body: JSON.stringify({ status_id: statusId }),
+  })
