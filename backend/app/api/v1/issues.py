@@ -141,14 +141,14 @@ def record_issue_view(issue_key: str, current_user: CurrentUser, db: DbSession):
 
 @router.get("/{issue_key}", response_model=IssueOut)
 def get_issue(
+    current_user: CurrentUser,
     db: DbSession,
     issue_key: str = Path(..., description="Issue key, e.g. OMP-101"),
 ):
-    service = IssueService(db)
-    issue = service.get(issue_key)
-    if not issue:
-        raise HTTPException(status_code=404, detail="Issue not found")
-    return issue
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return IssueService(db).get(org.id, issue_key)
 
 
 @router.patch("/{issue_key}", response_model=IssueOut)
@@ -169,8 +169,11 @@ def transition_issue(
     current_user: CurrentUser,
     db: DbSession,
 ):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
     service = IssueService(db)
-    return service.transition(issue_key, current_user, payload)
+    return service.transition(org.id, issue_key, current_user, payload)
 
 
 @router.post("/{issue_key}/comments", response_model=IssueCommentOut, status_code=201)
@@ -180,17 +183,23 @@ def add_issue_comment(
     current_user: CurrentUser,
     db: DbSession,
 ):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
     service = IssueService(db)
-    return service.add_comment(issue_key, current_user, payload)
+    return service.add_comment(org.id, issue_key, current_user, payload)
 
 
 @router.get("/{issue_key}/comments", response_model=List[IssueCommentOut])
 def list_issue_comments(
     issue_key: str,
+    current_user: CurrentUser,
     db: DbSession,
 ):
-    service = IssueService(db)
-    return service.get_comments(issue_key)
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return IssueService(db).get_comments(org.id, issue_key)
 
 
 @router.post("/{issue_key}/worklogs", response_model=IssueWorklogOut, status_code=201)
@@ -200,20 +209,27 @@ def add_issue_worklog(
     current_user: CurrentUser,
     db: DbSession,
 ):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
     service = IssueService(db)
-    return service.add_worklog(issue_key, current_user, payload)
+    return service.add_worklog(org.id, issue_key, current_user, payload)
 
 
 @router.get("/{issue_key}/worklogs", response_model=List[IssueWorklogOut])
-def list_issue_worklogs(issue_key: str, db: DbSession):
-    service = IssueService(db)
-    return service.get_worklogs(issue_key)
+def list_issue_worklogs(issue_key: str, current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return IssueService(db).get_worklogs(org.id, issue_key)
 
 
 @router.get("/{issue_key}/history", response_model=List[IssueHistoryOut])
-def list_issue_history(issue_key: str, db: DbSession):
-    service = IssueService(db)
-    return service.get_history(issue_key)
+def list_issue_history(issue_key: str, current_user: CurrentUser, db: DbSession):
+    from app.api.v1.projects import get_org_for_user
+
+    org = get_org_for_user(db, current_user)
+    return IssueService(db).get_history(org.id, issue_key)
 
 
 @router.delete("/{issue_key}", status_code=204)
