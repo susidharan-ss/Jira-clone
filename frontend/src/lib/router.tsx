@@ -6,12 +6,24 @@ import {
 } from "react"
 
 export const ROUTES = ["/login", "/signup", "/cant-login", "/home"] as const
-export type RoutePath = (typeof ROUTES)[number]
+export type IssuePath = `/issues/${string}`
+export type RoutePath = (typeof ROUTES)[number] | IssuePath
 
 const NAV_EVENT = "app:navigate"
 
+const ISSUE_PATH = /^\/issues\/([A-Za-z0-9]+-\d+)$/i
+
+export const issuePath = (key: string): IssuePath => `/issues/${key}`
+
+/** The :issueKey of an /issues/:issueKey path (case preserved), or null. */
+export function issueKeyOf(pathname: string): string | null {
+  return pathname.replace(/\/+$/, "").match(ISSUE_PATH)?.[1] ?? null
+}
+
 /** Maps any pathname to a known route; "/" and unknown paths fall back to /login. */
 export function resolveRoute(pathname: string): RoutePath {
+  const key = issueKeyOf(pathname)
+  if (key) return issuePath(key)
   const clean = pathname.replace(/\/+$/, "").toLowerCase()
   return (ROUTES as readonly string[]).includes(clean) ? (clean as RoutePath) : "/login"
 }
