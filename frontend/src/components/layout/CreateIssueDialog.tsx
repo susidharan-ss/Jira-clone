@@ -1,5 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { X } from "lucide-react"
+import {
+  Banknote,
+  Bookmark,
+  Bug,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  ChevronsDown,
+  ChevronsUp,
+  Equal,
+  ListTree,
+  MessageSquareShare,
+  SquareCheck,
+  Tag,
+  User,
+  X,
+  Zap,
+} from "lucide-react"
+
+import { Avatar } from "@/components/layout/Avatar"
+import { avatarColor } from "@/components/layout/util"
+import { Button } from "@/components/ui/button"
+import { Picker } from "@/components/ui/picker"
 
 import {
   createIssue,
@@ -17,10 +39,56 @@ interface Props {
   onCreated: (key: string) => void
 }
 
-const picker =
-  "h-8 min-w-0 max-w-[14rem] rounded border border-[#8590A2] bg-white px-2 text-sm text-[#292A2E] focus:outline-none focus:ring-2 focus:ring-[#1868DB]"
+// Sizes are in px: the root font size is 18px on wide screens, which would scale rem classes.
+const chip =
+  "h-[32px] gap-[6px] rounded-[6px] px-[6px] text-[14px] font-medium text-[#505258] hover:bg-[#091E420F] hover:text-[#292A2E] focus-visible:ring-[#1868DB] focus-visible:ring-offset-0"
 const pill =
-  "h-8 rounded-full border border-[#8590A2] bg-white px-3 text-xs font-semibold text-[#44546F] focus:outline-none focus:ring-2 focus:ring-[#1868DB]"
+  "h-[24px] gap-[8px] rounded-[6px] border border-[#DDDEE1] bg-white px-[11px] text-[14px] font-normal leading-[20px] text-[#292A2E] hover:bg-[#F0F1F2] hover:text-[#292A2E] focus-visible:ring-[#1868DB] focus-visible:ring-offset-0"
+// Controls with no behaviour yet: not faded, and still able to show their tooltip.
+const soon = "disabled:pointer-events-auto disabled:opacity-100"
+const iconButton =
+  "h-[32px] w-[32px] shrink-0 rounded-[6px] p-0 text-[#505258] hover:bg-[#091E420F] focus-visible:ring-[#1868DB] focus-visible:ring-offset-0"
+const small = "h-[16px] w-[16px] shrink-0"
+
+const typeIcons: Record<string, [typeof Bug, string]> = {
+  Task: [SquareCheck, "#1868DB"],
+  Bug: [Bug, "#C9372C"],
+  Story: [Bookmark, "#5B7F24"],
+  Epic: [Zap, "#AF59E1"],
+  "Sub-task": [ListTree, "#1868DB"],
+  Improvement: [ChevronsUp, "#5B7F24"],
+  Feature: [Banknote, "#5B7F24"],
+}
+
+const priorityIcons: Record<string, [typeof Bug, string]> = {
+  Highest: [ChevronsUp, "#C9372C"],
+  High: [ChevronUp, "#C9372C"],
+  Medium: [Equal, "#E06C00"],
+  Low: [ChevronDown, "#1868DB"],
+  Lowest: [ChevronsDown, "#1868DB"],
+}
+
+function lookupIcon([Icon, color]: [typeof Bug, string]) {
+  return <Icon aria-hidden="true" className={small} style={{ color }} />
+}
+
+const automaticIcon = (
+  <span aria-hidden="true" className="flex h-[16px] w-[16px] shrink-0 items-end justify-center overflow-hidden rounded-full bg-[#6B6E76]">
+    <User className="h-[13px] w-[13px] fill-white text-white" />
+  </span>
+)
+
+function spaceIcon(key: string) {
+  return (
+    <span
+      aria-hidden="true"
+      className="tf-keep flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[3px] text-[10px] font-bold leading-none text-white"
+      style={{ backgroundColor: avatarColor(key) }}
+    >
+      {key.charAt(0)}
+    </span>
+  )
+}
 
 export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
   const [chosenProjectId, setProjectId] = useState("")
@@ -119,50 +187,52 @@ export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
     }
   }
 
+  const space = projects.find((p) => p.id === projectId)
+
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/20 px-4 pb-4 pt-[calc(3rem+60px)]">
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[#050C1F]/45 px-4 pb-4 pt-[60px] [.tf-dark_&]:bg-white/50">
       <form
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-label="Create work item"
-        className="flex max-h-full w-full max-w-[800px] flex-col overflow-y-auto rounded-lg bg-white shadow-xl"
+        className="flex max-h-full w-full max-w-[800px] flex-col rounded-[12px] bg-white text-left tracking-normal shadow-xl"
       >
-        <div className="flex items-start gap-2 px-6 pt-5">
-          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-            <select
-              aria-label="Space"
+        <div className="flex shrink-0 items-center gap-[4px] pl-[26px] pr-[24px] pt-[19px]">
+          <div className="flex min-w-0 flex-1 items-center gap-[9px]">
+            <Picker
+              label="Space"
               value={projectId}
               disabled={projects.length === 0}
-              onChange={(e) => {
-                setProjectId(e.target.value)
+              text={space?.key ?? "No space"}
+              icon={space && spaceIcon(space.key)}
+              options={projects.map((p) => ({ value: p.id, label: `${p.name} (${p.key})`, icon: spaceIcon(p.key) }))}
+              onChange={(id) => {
+                if (id === projectId) return
+                setProjectId(id)
                 setAssigneeId("")
                 setMembers([])
               }}
-              className={`${picker} disabled:opacity-50`}
-            >
-              {projects.length === 0 && <option value="">No space</option>}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.key})</option>
-              ))}
-            </select>
-            <select aria-label="Issue type" value={typeId} onChange={(e) => setTypeId(e.target.value)} className={picker}>
-              {types.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
+              className={chip}
+            />
+            <span aria-hidden="true" className="h-[16px] w-px shrink-0 bg-[#DDDEE1]" />
+            <Picker
+              label="Issue type"
+              value={typeId}
+              options={types.map((t) => ({ value: t.id, label: t.name, icon: lookupIcon(typeIcons[t.name] ?? typeIcons.Task) }))}
+              onChange={setTypeId}
+              className={chip}
+            />
           </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close"
-            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#44546F] hover:bg-[#091E420F]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <Button type="button" variant="ghost" disabled aria-label="Minimise" title="Coming soon" className={`${iconButton} ${soon}`}>
+            <span aria-hidden="true" className="h-[8px] w-[16px] rounded-[2px] border-[1.5px] border-current" />
+          </Button>
+          <Button type="button" variant="ghost" onClick={close} aria-label="Close" className={iconButton}>
+            <X className={small} />
+          </Button>
         </div>
 
-        <div className="px-6 py-4">
+        <div className="min-h-0 overflow-y-auto px-[32px] pt-[19px]">
           <input
             ref={summaryRef}
             autoFocus
@@ -172,86 +242,117 @@ export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
             maxLength={500}
             readOnly={busy}
             onChange={(e) => setSummary(e.target.value)}
-            className="w-full bg-transparent text-2xl font-semibold text-[#292A2E] placeholder:text-[#8590A2] focus:outline-none"
+            className="block h-[28px] w-full bg-transparent p-0 text-[20px] font-normal leading-[28px] text-[#292A2E] placeholder:text-[#6B6E76] focus:outline-none"
           />
           {projects.length === 0 && (
-            <p className="mt-1 text-xs text-[#AE2E24]">You need a space before you can create work items.</p>
+            <p className="mt-[4px] text-[12px] text-[#AE2E24]">You need a space before you can create work items.</p>
           )}
           <textarea
             aria-label="Description"
             placeholder="Add a description or type / for actions"
             value={description}
-            rows={5}
             readOnly={busy}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-3 w-full resize-y bg-transparent text-sm text-[#292A2E] placeholder:text-[#8590A2] focus:outline-none"
+            className="mt-[27px] block h-[186px] w-full resize-none bg-transparent p-0 text-[14px] leading-[20px] text-[#292A2E] placeholder:text-[#6B6E76] focus:outline-none"
           />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <select aria-label="Assignee" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={`${pill} max-w-[12rem]`}>
-              <option value="">Automatic</option>
-              {members.map((m) => (
-                <option key={m.user_id} value={m.user_id}>{m.user_username}</option>
-              ))}
-            </select>
-            <button type="button" disabled title="Coming soon" className={`${pill} opacity-50`}>Parent</button>
-            <select aria-label="Priority" value={priorityId} onChange={(e) => setPriorityId(e.target.value)} className={pill}>
-              <option value="">None</option>
-              {priorities.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-            <button type="button" disabled title="Coming soon" className={`${pill} opacity-50`}>Labels</button>
-            <div className="relative flex items-center gap-1">
-              <button type="button" onClick={openDatePicker} className={pill}>
-                {dueDate
-                  ? new Date(`${dueDate}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
-                  : "Due date"}
-              </button>
-              {dueDate && (
-                <button
-                  type="button"
-                  onClick={() => setDueDate("")}
-                  aria-label="Clear due date"
-                  className="flex h-6 w-6 items-center justify-center rounded-full text-[#44546F] hover:bg-[#091E420F]"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-              {/* Hidden; only anchors and supplies the native date picker. */}
-              <input
-                ref={dueDateRef}
-                type="date"
-                tabIndex={-1}
-                aria-hidden="true"
-                value={dueDate}
-                max="9999-12-31"
-                onChange={(e) => setDueDate(e.target.value)}
-                className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
-              />
-            </div>
+        </div>
+
+        {/* Outside the scrolling area so the menus are not clipped. */}
+        <div className="flex shrink-0 flex-wrap gap-[4px] px-[32px] pb-[10px] pt-[11px]">
+          <Picker
+            label="Assignee"
+            side="top"
+            value={assigneeId}
+            icon={assigneeId ? undefined : automaticIcon}
+            options={[
+              { value: "", label: "Automatic", icon: automaticIcon },
+              ...members.map((m) => ({
+                value: m.user_id,
+                label: m.user_username,
+                icon: <Avatar name={m.user_username} size={16} />,
+              })),
+            ]}
+            onChange={setAssigneeId}
+            className={pill}
+          />
+          <Button type="button" variant="ghost" disabled title="Coming soon" className={`${pill} ${soon}`}>
+            <Zap aria-hidden="true" className="h-[12px] w-[12px] shrink-0 text-[#505258]" />
+            Parent
+          </Button>
+          <Picker
+            label="Priority"
+            side="top"
+            value={priorityId}
+            options={[
+              { value: "", label: "None" },
+              ...priorities.map((p) => ({
+                value: p.id,
+                label: p.name,
+                icon: lookupIcon(priorityIcons[p.name] ?? [Equal, "#6B6E76"]),
+              })),
+            ]}
+            onChange={setPriorityId}
+            className={pill}
+          />
+          <Button type="button" variant="ghost" disabled title="Coming soon" className={`${pill} ${soon}`}>
+            <Tag aria-hidden="true" className="h-[12px] w-[12px] shrink-0 text-[#505258]" />
+            Labels
+          </Button>
+          <div className="relative flex items-center gap-[4px]">
+            <Button type="button" variant="ghost" onClick={openDatePicker} className={pill}>
+              <Calendar aria-hidden="true" className="h-[12px] w-[12px] shrink-0 text-[#505258]" />
+              {dueDate
+                ? new Date(`${dueDate}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+                : "Due date"}
+            </Button>
+            {dueDate && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDueDate("")}
+                aria-label="Clear due date"
+                className="h-[24px] w-[24px] rounded-full p-0 text-[#505258] hover:bg-[#091E420F] focus-visible:ring-[#1868DB] focus-visible:ring-offset-0"
+              >
+                <X className="h-[12px] w-[12px]" />
+              </Button>
+            )}
+            {/* Hidden; only anchors and supplies the native date picker. */}
+            <input
+              ref={dueDateRef}
+              type="date"
+              tabIndex={-1}
+              aria-hidden="true"
+              value={dueDate}
+              max="9999-12-31"
+              onChange={(e) => setDueDate(e.target.value)}
+              className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
+            />
           </div>
         </div>
 
-        {error && <p role="alert" className="px-6 pb-3 text-sm text-[#AE2E24]">{error}</p>}
+        {error && <p role="alert" className="shrink-0 px-[32px] pb-[10px] text-[14px] text-[#AE2E24]">{error}</p>}
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-[#091E4224] px-6 py-4">
-          <label className="flex items-center gap-2 text-sm text-[#44546F]">
+        <div className="flex min-h-[57px] shrink-0 flex-wrap items-center gap-[16px] border-t border-[#DDDEE1] py-[12px] pl-[24px] pr-[24px]">
+          <Button type="button" variant="ghost" disabled aria-label="Give feedback" title="Coming soon" className={`${iconButton} ${soon}`}>
+            <MessageSquareShare aria-hidden="true" className={small} />
+          </Button>
+          <span role="status" className="text-[14px] text-[#505258]">{createdKey && `Created ${createdKey}`}</span>
+          <label className="ml-auto flex items-center gap-[9px] text-[14px] leading-[20px] text-[#292A2E]">
             <input
               type="checkbox"
               checked={createAnother}
               onChange={(e) => setCreateAnother(e.target.checked)}
-              className="h-4 w-4 accent-[#1868DB]"
+              className="m-0 h-[14px] w-[14px] accent-[#1868DB]"
             />
             Create another
           </label>
-          <span role="status" className="text-sm text-[#44546F]">{createdKey && `Created ${createdKey}`}</span>
-          <button
+          <Button
             type="submit"
             disabled={!canCreate}
-            className="ml-auto h-8 rounded bg-[#1868DB] px-3 text-sm font-semibold text-white hover:bg-[#1558BC] disabled:opacity-50"
+            className="h-[32px] rounded-[6px] bg-[#1868DB] px-[12px] text-[14px] font-medium text-white hover:bg-[#1558BC] focus-visible:ring-[#1868DB]"
           >
             {busy ? "Creating…" : "Create"}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
