@@ -6,25 +6,23 @@ import {
 } from "react"
 
 export const ROUTES = ["/login", "/signup", "/cant-login", "/home"] as const
-export type IssuePath = `/issues/${string}`
-export type RoutePath = (typeof ROUTES)[number] | IssuePath
+export type RoutePath = (typeof ROUTES)[number] | `/issues/${string}`
 
 const NAV_EVENT = "app:navigate"
 
-const ISSUE_PATH = /^\/issues\/([A-Za-z0-9]+-\d+)$/i
+const ISSUE_PATH = /^\/issues\/([a-z][a-z0-9]*-\d+)$/i
 
-export const issuePath = (key: string): IssuePath => `/issues/${key}`
-
-/** The :issueKey of an /issues/:issueKey path (case preserved), or null. */
-export function issueKeyOf(pathname: string): string | null {
-  return pathname.replace(/\/+$/, "").match(ISSUE_PATH)?.[1] ?? null
+/** The issue key of an /issues/:issueKey route, or null for any other route. */
+export function issueKeyFromRoute(route: string): string | null {
+  return ISSUE_PATH.exec(route)?.[1].toUpperCase() ?? null
 }
 
 /** Maps any pathname to a known route; "/" and unknown paths fall back to /login. */
 export function resolveRoute(pathname: string): RoutePath {
-  const key = issueKeyOf(pathname)
-  if (key) return issuePath(key)
-  const clean = pathname.replace(/\/+$/, "").toLowerCase()
+  const trimmed = pathname.replace(/\/+$/, "")
+  const issueKey = issueKeyFromRoute(trimmed)
+  if (issueKey) return `/issues/${issueKey}`
+  const clean = trimmed.toLowerCase()
   return (ROUTES as readonly string[]).includes(clean) ? (clean as RoutePath) : "/login"
 }
 
