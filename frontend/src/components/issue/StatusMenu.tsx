@@ -1,62 +1,74 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
-import type { IssueStatus } from "@/lib/api"
+import { Button } from "@/components/ui/button"
+import type { LookupItem } from "@/lib/api"
 
-const COLOURS: Record<IssueStatus["category"], string> = {
-  to_do: "bg-[#DCDFE4] text-[#172B4D]",
-  in_progress: "bg-[#CFE1FD] text-[#09326C]",
-  done: "bg-[#BAF3DB] text-[#164B35]",
-}
-
-interface Props {
-  statuses: IssueStatus[]
+export function StatusMenu({
+  statuses,
+  currentId,
+  busy,
+  onSelect,
+}: {
+  statuses: LookupItem[] | null
   currentId: string | null
   busy: boolean
   onSelect: (statusId: string) => void
-}
-
-export function StatusMenu({ statuses, currentId, busy, onSelect }: Props) {
+}) {
   const [open, setOpen] = useState(false)
-  const current = statuses.find((s) => s.id === currentId)
-  const targets = statuses.filter((s) => s.id !== currentId)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [open])
+
+  const current = statuses?.find((s) => s.id === currentId)
+  // The API rejects a transition to the current status.
+  const options = statuses?.filter((s) => s.id !== currentId) ?? []
+  const label = !currentId ? "No status" : (current?.name ?? (statuses ? "Unknown status" : "Status…"))
 
   return (
-    <div
-      className="relative inline-block"
-      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
-    >
-      <button
+    <div ref={ref} className="relative inline-block">
+      <Button
         type="button"
+        size="sm"
+        variant="ghost"
         aria-haspopup="true"
         aria-expanded={open}
-        disabled={busy}
+        disabled={busy || !statuses}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-8 items-center gap-1 rounded px-3 text-sm font-semibold disabled:opacity-60 ${
-          current ? COLOURS[current.category] : COLOURS.to_do
-        }`}
+        className="h-8 gap-1 rounded bg-[#F1F2F4] font-semibold hover:bg-[#DCDFE4] hover:text-[#292A2E]"
       >
-        {current?.name ?? "No status"}
+        {label}
         <ChevronDown className="h-4 w-4" />
-      </button>
+      </Button>
       {open && (
-        <ul className="absolute left-0 top-9 z-10 min-w-44 rounded border border-[#DCDFE4] bg-white py-1 shadow-lg">
-          {targets.map((s) => (
+        <ul className="absolute left-0 top-full z-10 mt-1 min-w-44 rounded border border-[#DCDFE4] bg-white py-1 shadow-lg">
+          {options.length === 0 && <li className="px-3 py-1.5 text-sm text-[#626F86]">No other statuses</li>}
+          {options.map((s) => (
             <li key={s.id}>
               <button
                 type="button"
-                className="w-full px-3 py-1.5 text-left hover:bg-[#091E420F]"
                 onClick={() => {
                   setOpen(false)
                   onSelect(s.id)
                 }}
+                className="w-full px-3 py-1.5 text-left text-sm hover:bg-[#091E420F]"
               >
-                <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${COLOURS[s.category]}`}>{s.name}</span>
+                {s.name}
               </button>
             </li>
           ))}
-          {targets.length === 0 && <li className="px-3 py-1.5 text-sm text-[#626F86]">No other statuses.</li>}
         </ul>
       )}
     </div>

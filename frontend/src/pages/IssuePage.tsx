@@ -1,252 +1,233 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, Star } from "lucide-react"
 
-import { ActivityTabs } from "@/components/issue/ActivityTabs"
-import { formatDate, formatDateTime, formatMinutes } from "@/components/issue/format"
-import { LoadError } from "@/components/issue/LoadError"
+import { Activity } from "@/components/issue/Activity"
+import { ErrorMessage } from "@/components/issue/ResourceView"
 import { StatusMenu } from "@/components/issue/StatusMenu"
-import { useLoad } from "@/components/issue/useLoad"
-import { Avatar } from "@/components/layout/Avatar"
+import { formatDate, formatDateTime, formatDuration } from "@/components/issue/format"
+import { useResource } from "@/components/issue/useResource"
 import {
   ApiError,
-  SESSION_EXPIRED_EVENT,
   getComments,
   getHistory,
   getIssue,
-  getIssueTypes,
-  getIssues,
+  getIssueListItem,
+  getIssueStatuses,
   getMe,
   getPriorities,
   getProjectMembers,
-  getStatuses,
   getWorklogs,
   recordView,
   starIssue,
   transitionIssue,
   unstarIssue,
-  type Issue,
+  type IssueHistoryEntry,
+  type ProjectMember,
 } from "@/lib/api"
-import { Link, navigate } from "@/lib/router"
+import { Link } from "@/lib/router"
 import { useTheme } from "@/lib/theme"
 
-/** /issues/:issueKey. App keys this by issueKey, so state never leaks between issues. */
+/** Mounted with key={issueKey}, so all state belongs to a single issue. */
 export default function IssuePage({ issueKey }: { issueKey: string }) {
   const { darkClass } = useTheme()
-  const issue = useLoad(useCallback(() => getIssue(issueKey), [issueKey]))
+
+  const issue = useResource(useCallback(() => getIssue(issueKey), [issueKey]))
+  const listItem = useResource(useCallback(() => getIssueListItem(issueKey), [issueKey]))
+  const comments = useResource(useCallback(() => getComments(issueKey), [issueKey]))
+  const worklogs = useResource(useCallback(() => getWorklogs(issueKey), [issueKey]))
+  const history = useResource(useCallback(() => getHistory(issueKey), [issueKey]))
+  const me = useResource(getMe)
+  const statuses = useResource(getIssueStatuses)
+  const priorities = useResource(getPriorities)
+  const projectId = issue.data?.project_id
+  const members = useResource(
+    useCallback(
+      () => (projectId ? getProjectMembers(projectId) : Promise.resolve<ProjectMember[]>([])),
+      [projectId]
+    )
+  )
+
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // The ref stops StrictMode's double effect from sending two view requests.
   const viewed = useRef(false)
-
   useEffect(() => {
-    const expired = () => navigate("/login", { replace: true })
-    window.addEventListener(SESSION_EXPIRED_EVENT, expired)
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired)
-  }, [])
-
-  useEffect(() => {
-    // The ref stops StrictMode's double effect from recording two concurrent views.
     if (viewed.current) return
     viewed.current = true
-    // Not worth interrupting the page over; a missing issue is reported by the load above.
-    recordView(issueKey).catch(() => undefined)
+    recordView(issueKey).catch((e: Error) => setActionError(e.message))
   }, [issueKey])
 
-  const notFound = issue.error instanceof ApiError && issue.error.status === 404
-
-  return (
-    <div className={`fixed inset-0 overflow-y-auto bg-white text-left font-sans text-[#292A2E] ${darkClass}`}>
-      <div className="mx-auto max-w-[1216px] px-4 py-6 sm:px-8">
-        <Link href="/home" className="inline-flex items-center gap-1 text-sm text-[#44546F] hover:underline">
-          <ArrowLeft className="h-4 w-4" /> Back to home
-        </Link>
-        <div className="mt-4">
-          {issue.data ? (
-            <IssueView
-              issue={issue.data}
-              loadError={issue.error}
-              onReload={issue.reload}
-              onChange={issue.setData}
-            />
-          ) : notFound ? (
-            <p role="alert" className="text-sm">Issue {issueKey} doesn't exist or you don't have access to it.</p>
-          ) : issue.error ? (
-            <LoadError message={issue.error.message} onRetry={issue.reload} />
-          ) : (
-            <p className="text-sm text-[#626F86]">Loading…</p>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-interface ViewProps {
-  issue: Issue
-  loadError: Error | null
-  onReload: () => void
-  onChange: (issue: Issue) => void
-}
-
-function IssueView({ issue, loadError, onReload, onChange }: ViewProps) {
-  const key = issue.issue_key
-  const projectId = issue.project_id
-  const comments = useLoad(useCallback(() => getComments(key), [key]))
-  const worklogs = useLoad(useCallback(() => getWorklogs(key), [key]))
-  const history = useLoad(useCallback(() => getHistory(key), [key]))
-  const statuses = useLoad(getStatuses)
-  const priorities = useLoad(getPriorities)
-  const types = useLoad(getIssueTypes)
-  const members = useLoad(useCallback(() => getProjectMembers(projectId), [projectId]))
-  const me = useLoad(getMe)
-  const starred = useLoad(
-    useCallback(async () => (await getIssues("starred", key)).some((i) => i.issue_key === key), [key])
-  )
-  const [busy, setBusy] = useState<"status" | "star" | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  const lookups = [priorities, types, members, me, starred]
-  const lookupError = lookups.find((l) => l.error)
-
-  function userName(id: string | null): string {
-    if (!id) return "Unknown user"
-    if (me.data?.id === id) return me.data.full_name || me.data.username
-    const member = members.data?.find((m) => m.user_id === id)
-    if (member) return member.user_username
-    return (members.data || members.error) && (me.data || me.error) ? "Unknown user" : "Loading…"
-  }
-
-  function valueLabel(field: string, value: string | null): string {
-    if (!value) return "None"
-    if (field === "assignee_id" || field === "reporter_id") return userName(value)
-    const options = { status: statuses, status_id: statuses, priority_id: priorities, issue_type_id: types }
-    if (!(field in options)) return value
-    return options[field as keyof typeof options].data?.find((o) => o.id === value)?.name ?? "Unknown"
-  }
-
-  async function act(kind: "status" | "star", action: () => Promise<void>) {
-    setBusy(kind)
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
     setActionError(null)
     try {
       await action()
     } catch (e) {
       setActionError((e as Error).message)
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
   const changeStatus = (statusId: string) =>
-    act("status", async () => {
-      onChange(await transitionIssue(key, statusId))
-      onReload() // supersedes any older issue request still in flight
-      history.reload()
+    run(async () => {
+      await transitionIssue(issueKey, statusId)
+      await Promise.all([issue.reload(), history.reload()])
     })
 
-  const toggleStar = () =>
-    act("star", async () => {
-      await (starred.data ? unstarIssue(key) : starIssue(key))
-      starred.setData(!starred.data)
+  const toggleStar = (starred: boolean) =>
+    run(async () => {
+      await (starred ? unstarIssue(issueKey) : starIssue(issueKey))
+      await listItem.reload()
     })
 
-  const typeName = types.data?.find((t) => t.id === issue.issue_type_id)?.name
-  const priorityName = issue.priority_id
-    ? (priorities.data?.find((p) => p.id === issue.priority_id)?.name ?? (priorities.data ? "Unknown" : "…"))
+  function userName(id: string | null): string {
+    if (!id) return "Unknown user"
+    if (id === me.data?.id) return me.data.full_name || me.data.username
+    if (id === listItem.data?.assignee_id && listItem.data.assignee_name) return listItem.data.assignee_name
+    return members.data?.find((m) => m.user_id === id)?.user_username ?? "Unknown user"
+  }
+
+  function describeChange({ field, old_value, new_value }: IssueHistoryEntry): string {
+    if (field === "created") return "created the issue"
+    if (field === "comment") return "added a comment"
+    const name = field.replace(/_id$/, "").replace(/_/g, " ")
+    const value = (v: string | null) => {
+      if (v === null) return "None"
+      if (name === "status") return statuses.data?.find((s) => s.id === v)?.name ?? "Unknown status"
+      if (name === "priority") return priorities.data?.find((p) => p.id === v)?.name ?? "Unknown priority"
+      if (name === "assignee" || name === "reporter") return userName(v)
+      return v
+    }
+    return `changed ${name}: ${value(old_value)} → ${value(new_value)}`
+  }
+
+  const data = issue.data
+  const notFound = issue.error instanceof ApiError && issue.error.status === 404
+  const lookupError = statuses.error ?? priorities.error ?? members.error ?? listItem.error ?? me.error
+  const starred = listItem.data?.is_starred ?? false
+  const priorityName = data?.priority_id
+    ? (priorities.data?.find((p) => p.id === data.priority_id)?.name ?? "Unknown")
     : "None"
 
-  const person = (id: string | null, empty: string) =>
-    id ? (
-      <span className="flex items-center gap-2">
-        <Avatar name={userName(id)} size={24} />
-        {userName(id)}
-      </span>
-    ) : (
-      empty
-    )
-
-  const details: [string, React.ReactNode][] = [
-    ["Assignee", person(issue.assignee_id, "Unassigned")],
-    ["Reporter", person(issue.reporter_id, "None")],
-    ["Priority", priorityName],
-    ["Start date", issue.start_date ? formatDate(issue.start_date) : "None"],
-    ["Due date", issue.due_date ? formatDate(issue.due_date) : "None"],
-    ["Time spent", issue.time_spent_minutes ? formatMinutes(issue.time_spent_minutes) : "None"],
-    ["Created", formatDateTime(issue.created_at)],
-    ["Updated", formatDateTime(issue.updated_at)],
-  ]
+  const details: [string, string][] = data
+    ? [
+        ["Assignee", data.assignee_id ? userName(data.assignee_id) : "Unassigned"],
+        ["Reporter", data.reporter_id ? userName(data.reporter_id) : "None"],
+        ["Priority", priorityName],
+        ["Start date", formatDate(data.start_date)],
+        ["Due date", formatDate(data.due_date)],
+        ["Time logged", formatDuration(data.time_spent_minutes)],
+        ["Created", formatDateTime(data.created_at)],
+        ["Updated", formatDateTime(data.updated_at)],
+      ]
+    : []
 
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <header className="lg:col-start-1">
-        <p className="text-sm text-[#626F86]">{[typeName, key].filter(Boolean).join(" • ")}</p>
-        <h1 className="mt-1 break-words text-2xl font-semibold">{issue.summary}</h1>
-        <div className="mt-3 flex items-center gap-3">
-          {statuses.data ? (
-            <StatusMenu statuses={statuses.data} currentId={issue.status_id} busy={busy === "status"} onSelect={changeStatus} />
-          ) : statuses.error ? (
-            <LoadError message={statuses.error.message} onRetry={statuses.reload} />
-          ) : (
-            <span className="text-sm text-[#626F86]">Loading status…</span>
-          )}
-          <button
-            type="button"
-            aria-label={starred.data ? `Unstar ${key}` : `Star ${key}`}
-            aria-pressed={starred.data ?? false}
-            disabled={starred.data === null || busy === "star"}
-            onClick={toggleStar}
-            className="rounded p-1.5 hover:bg-[#091E420F] disabled:opacity-60"
-          >
-            <Star className={`h-4 w-4 ${starred.data ? "fill-[#F5CD47] text-[#F5CD47]" : "text-[#626F86]"}`} />
-          </button>
-        </div>
-        {actionError && <p role="alert" className="mt-2 text-sm text-[#AE2E24]">{actionError}</p>}
-        {loadError && (
-          <div className="mt-2">
-            <LoadError message={loadError.message} onRetry={onReload} />
-          </div>
-        )}
-      </header>
+    <div className={`fixed inset-0 overflow-y-auto bg-white text-left font-sans text-[#292A2E] ${darkClass}`}>
+      <main className="mx-auto max-w-[1216px] px-4 py-6 sm:px-8">
+        <Link href="/home" className="inline-flex items-center gap-1 text-sm text-[#44546F] hover:underline">
+          <ArrowLeft className="h-4 w-4" />
+          Back to Home
+        </Link>
 
-      <aside
-        aria-labelledby="details-title"
-        className="rounded border border-[#DCDFE4] p-4 lg:col-start-2 lg:row-span-3 lg:row-start-1"
-      >
-        <h2 id="details-title" className="mb-3 text-base font-semibold">Details</h2>
-        {lookupError?.error && (
-          <div className="mb-3">
-            <LoadError
-              message={`Some details could not be loaded. ${lookupError.error.message}`}
-              onRetry={() => lookups.forEach((l) => l.error && l.reload())}
-            />
+        {!data ? (
+          <div className="mt-8">
+            {notFound ? (
+              <p role="alert" className="text-base font-semibold">Issue not found</p>
+            ) : issue.error ? (
+              <ErrorMessage message={issue.error.message} onRetry={issue.reload} />
+            ) : (
+              <p className="text-sm text-[#626F86]">Loading…</p>
+            )}
           </div>
-        )}
-        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-3 text-sm">
-          {details.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="font-medium text-[#44546F]">{label}</dt>
-              <dd className="break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </aside>
-
-      <section aria-labelledby="description-title" className="lg:col-start-1">
-        <h2 id="description-title" className="mb-2 text-base font-semibold">Description</h2>
-        {issue.description ? (
-          <p className="whitespace-pre-wrap break-words text-sm">{issue.description}</p>
         ) : (
-          <p className="text-sm text-[#626F86]">No description.</p>
-        )}
-      </section>
+          <>
+            <p className="mt-6 text-sm text-[#626F86]">
+              {[listItem.data?.project_name, listItem.data?.issue_type, data.issue_key].filter(Boolean).join(" • ")}
+            </p>
+            <div className="mt-1 flex items-start gap-3">
+              <h1 className="m-0 min-w-0 flex-1 break-words text-2xl font-semibold">{data.summary}</h1>
+              {listItem.data && (
+                <button
+                  type="button"
+                  aria-label={starred ? `Unstar ${issueKey}` : `Star ${issueKey}`}
+                  aria-pressed={starred}
+                  disabled={busy}
+                  onClick={() => toggleStar(starred)}
+                  className="rounded p-1 hover:bg-[#091E420F]"
+                >
+                  <Star className={`h-5 w-5 ${starred ? "fill-[#F5CD47] text-[#F5CD47]" : "text-[#626F86]"}`} />
+                </button>
+              )}
+            </div>
 
-      <div className="lg:col-start-1">
-        <ActivityTabs
-          issueKey={key}
-          comments={comments}
-          worklogs={worklogs}
-          history={history}
-          userName={userName}
-          valueLabel={valueLabel}
-          onWorkLogged={onReload}
-        />
-      </div>
+            <div className="mt-4">
+              <StatusMenu statuses={statuses.data} currentId={data.status_id} busy={busy} onSelect={changeStatus} />
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {actionError && <ErrorMessage message={actionError} />}
+              {issue.error && <ErrorMessage message={issue.error.message} onRetry={issue.reload} />}
+              {lookupError && (
+                <ErrorMessage
+                  message={`Some details could not be loaded. ${lookupError.message}`}
+                  onRetry={() => {
+                    void statuses.reload()
+                    void priorities.reload()
+                    void members.reload()
+                    void listItem.reload()
+                    void me.reload()
+                  }}
+                />
+              )}
+            </div>
+
+            <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <section
+                aria-labelledby="details"
+                className="self-start rounded border border-[#DCDFE4] p-4 lg:col-start-2 lg:row-start-1"
+              >
+                <h2 id="details" className="text-base font-semibold">Details</h2>
+                <dl className="mt-3 grid grid-cols-[110px_1fr] gap-y-3 text-sm">
+                  {details.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-[#626F86]">{label}</dt>
+                      <dd className="min-w-0 break-words">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+                <h2 className="text-base font-semibold">Description</h2>
+                {data.description ? (
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm">{data.description}</p>
+                ) : (
+                  <p className="mt-2 text-sm text-[#626F86]">No description.</p>
+                )}
+                <Activity
+                  issueKey={issueKey}
+                  comments={comments}
+                  worklogs={worklogs}
+                  history={history}
+                  userName={userName}
+                  describeChange={describeChange}
+                  onCommentAdded={() => {
+                    void comments.reload()
+                    void history.reload()
+                  }}
+                  onTimeLogged={() => {
+                    void worklogs.reload()
+                    void issue.reload()
+                  }}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </main>
     </div>
   )
 }
