@@ -93,8 +93,8 @@ class IssueService:
         return issue
 
     # ------------------------------------------------------------------ read
-    def get(self, issue_key: str) -> Issue | None:
-        return self.issues.get_by_key(issue_key)
+    def get(self, org_id: UUID, issue_key: str) -> Issue:
+        return self._visible_issue(org_id, issue_key)
 
     def get_by_id(self, issue_id: UUID) -> Issue | None:
         return self.issues.get_by_id(issue_id)
@@ -126,20 +126,20 @@ class IssueService:
 
     # ------------------------------------------------------------------ transition (workflow)
     def transition(
-        self, issue_key: str, user: User, transition: IssueTransition
+        self, org_id: UUID, issue_key: str, user: User, transition: IssueTransition
     ) -> Issue:
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+        issue = self._visible_issue(org_id, issue_key)
 
         old_status_id = issue.status_id
         if old_status_id == transition.status_id:
             raise HTTPException(status_code=400, detail="Issue already in this status")
 
-        # Workflow validation: the target status must exist.
+        # Workflow validation: the target status must exist in the caller's organization.
         # Full workflow-engine validation (custom transitions/validators) is Phase 4.
         target_status = (
-            self.db.query(IssueStatus).filter(IssueStatus.id == transition.status_id).first()
+            self.db.query(IssueStatus)
+            .filter(IssueStatus.id == transition.status_id, IssueStatus.organization_id == org_id)
+            .first()
         )
         if not target_status:
             raise HTTPException(status_code=400, detail="Invalid status")
@@ -150,16 +150,16 @@ class IssueService:
             issue.id, user.id, "status", str(old_status_id) if old_status_id else None, str(transition.status_id)
         )
         if transition.comment:
-            self.add_comment(issue_key, user, IssueCommentCreate(body=transition.comment))
+            self.add_comment(org_id, issue_key, user, IssueCommentCreate(body=transition.comment))
         self.db.commit()
         self.db.refresh(issue)
         return issue
 
     # ------------------------------------------------------------------ comment
-    def add_comment(self, issue_key: str, user: User, comment_in: IssueCommentCreate) -> IssueComment:
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+    def add_comment(
+        self, org_id: UUID, issue_key: str, user: User, comment_in: IssueCommentCreate
+    ) -> IssueComment:
+        issue = self._visible_issue(org_id, issue_key)
         comment = self.comments.create(
             {
                 "issue_id": issue.id,
@@ -174,10 +174,10 @@ class IssueService:
         return comment
 
     # ------------------------------------------------------------------ worklog
-    def add_worklog(self, issue_key: str, user: User, worklog_in: IssueWorklogCreate) -> IssueWorklog:
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+    def add_worklog(
+        self, org_id: UUID, issue_key: str, user: User, worklog_in: IssueWorklogCreate
+    ) -> IssueWorklog:
+        issue = self._visible_issue(org_id, issue_key)
         started_at = worklog_in.started_at or datetime.now(timezone.utc)
         worklog = self.worklogs.create(
             {
@@ -336,20 +336,14 @@ class IssueService:
             }
         )
 
-    def get_history(self, issue_key: str):
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+    def get_history(self, org_id: UUID, issue_key: str):
+        issue = self._visible_issue(org_id, issue_key)
         return self.history.get_multi_by_issue(issue.id)
 
-    def get_comments(self, issue_key: str):
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+    def get_comments(self, org_id: UUID, issue_key: str):
+        issue = self._visible_issue(org_id, issue_key)
         return self.comments.get_multi_by_issue(issue.id)
 
-    def get_worklogs(self, issue_key: str):
-        issue = self.issues.get_by_key(issue_key)
-        if not issue:
-            raise HTTPException(status_code=404, detail="Issue not found")
+    def get_worklogs(self, org_id: UUID, issue_key: str):
+        issue = self._visible_issue(org_id, issue_key)
         return self.worklogs.get_multi_by_issue(issue.id)
