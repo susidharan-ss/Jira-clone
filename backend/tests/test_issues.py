@@ -98,6 +98,25 @@ def test_issue_crud(client):
     assert r4.status_code == 404
 
 
+def test_create_issue_keeps_dialog_fields(client):
+    headers = _auth_headers(client)
+    me = client.get("/api/v1/users/me", headers=headers).json()
+    project = _create_project(client, headers, key="DLG")
+    priorities = client.get("/api/v1/priorities", headers=headers).json()
+    medium = next(p["id"] for p in priorities if p["name"] == "Medium")
+    fields = {
+        "description": "Steps to reproduce",
+        "priority_id": medium,
+        "due_date": "2027-01-15",
+        "assignee_id": me["id"],
+    }
+
+    key = _mk_issue(client, headers, project, "From dialog", **fields)["issue_key"]
+
+    saved = client.get(f"/api/v1/issues/{key}", headers=headers).json()
+    assert {name: saved[name] for name in fields} == fields
+
+
 def test_status_transition(client):
     headers = _auth_headers(client)
     project = _create_project(client, headers, key="TRN")
