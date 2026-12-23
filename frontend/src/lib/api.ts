@@ -213,7 +213,17 @@ export const starIssue = (key: string) => request<void>(`/issues/${key}/star`, {
 export const unstarIssue = (key: string) => request<void>(`/issues/${key}/star`, { method: "DELETE" })
 export const recordView = (key: string) => request<void>(`/issues/${key}/view`, { method: "POST" })
 export const getIssueTypes = () => request<LookupItem[]>("/issue-types")
-export const createIssue = (projectId: string, body: { summary: string; issue_type_id?: string }) =>
+export const createIssue = (
+  projectId: string,
+  body: {
+    summary: string
+    description?: string
+    issue_type_id?: string
+    priority_id?: string
+    due_date?: string
+    assignee_id?: string
+  }
+) =>
   request<{ issue_key: string }>(`/projects/${projectId}/issues`, {
     method: "POST",
     body: JSON.stringify(body),

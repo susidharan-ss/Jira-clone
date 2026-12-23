@@ -1,6 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { X } from "lucide-react"
 
-import { createIssue, getIssueTypes, type LookupItem, type Project } from "@/lib/api"
+import {
+  createIssue,
+  getIssueTypes,
+  getPriorities,
+  getProjectMembers,
+  type LookupItem,
+  type Project,
+  type ProjectMember,
+} from "@/lib/api"
 
 interface Props {
   projects: Project[]
@@ -8,16 +17,28 @@ interface Props {
   onCreated: (key: string) => void
 }
 
-const field =
-  "h-9 w-full rounded border border-[#8590A2] px-2 text-sm text-[#292A2E] focus:outline-none focus:ring-2 focus:ring-[#1868DB]"
+const picker =
+  "h-8 min-w-0 max-w-[14rem] rounded border border-[#8590A2] bg-white px-2 text-sm text-[#292A2E] focus:outline-none focus:ring-2 focus:ring-[#1868DB]"
+const pill =
+  "flex h-8 items-center gap-1 rounded-full border border-[#8590A2] px-3 text-xs font-semibold text-[#44546F] focus-within:ring-2 focus-within:ring-[#1868DB]"
+const pillControl = "max-w-[10rem] bg-transparent font-normal text-[#292A2E] focus:outline-none"
 
 export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "")
   const [types, setTypes] = useState<LookupItem[]>([])
   const [typeId, setTypeId] = useState("")
+  const [priorities, setPriorities] = useState<LookupItem[]>([])
+  const [priorityId, setPriorityId] = useState("")
+  const [members, setMembers] = useState<ProjectMember[]>([])
+  const [assigneeId, setAssigneeId] = useState("")
   const [summary, setSummary] = useState("")
+  const [description, setDescription] = useState("")
+  const [dueDate, setDueDate] = useState("")
+  const [createAnother, setCreateAnother] = useState(false)
+  const [createdKey, setCreatedKey] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const summaryRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     getIssueTypes()
@@ -26,26 +47,61 @@ export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
         setTypeId(t.find((x) => x.name === "Task")?.id ?? t[0]?.id ?? "")
       })
       .catch(() => setTypes([]))
+    getPriorities()
+      .then((p) => {
+        setPriorities(p)
+        setPriorityId(p.find((x) => x.name === "Medium")?.id ?? "")
+      })
+      .catch(() => setPriorities([]))
   }, [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+    if (!projectId) return
+    // Ignore a late response for a space that is no longer selected.
+    let current = true
+    getProjectMembers(projectId)
+      .then((m) => current && setMembers(m))
+      .catch(() => current && setMembers([]))
+    return () => {
+      current = false
+    }
+  }, [projectId])
+
+  // With "Create another" the parent hears about new issues only when the dialog closes.
+  function close() {
+    if (busy) return
+    if (createdKey) onCreated(createdKey)
+    else onClose()
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.isComposing && close()
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [onClose])
+  })
+
+  const canCreate = summary.trim() !== "" && projectId !== "" && !busy
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!summary.trim()) return setError("Summary is required.")
-    if (!projectId) return setError("Choose a space first.")
+    if (!canCreate) return
     setBusy(true)
     setError(null)
     try {
       const issue = await createIssue(projectId, {
         summary: summary.trim(),
+        ...(description.trim() ? { description: description.trim() } : {}),
         ...(typeId ? { issue_type_id: typeId } : {}),
+        ...(priorityId ? { priority_id: priorityId } : {}),
+        ...(dueDate ? { due_date: dueDate } : {}),
+        ...(assigneeId ? { assignee_id: assigneeId } : {}),
       })
-      onCreated(issue.issue_key)
+      if (!createAnother) return onCreated(issue.issue_key)
+      setCreatedKey(issue.issue_key)
+      setSummary("")
+      setDescription("")
+      setBusy(false)
+      summaryRef.current?.focus()
     } catch (err) {
       setError((err as Error).message)
       setBusy(false)
@@ -58,49 +114,119 @@ export function CreateIssueDialog({ projects, onClose, onCreated }: Props) {
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="create-title"
-        className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl"
+        aria-label="Create work item"
+        className="flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-lg bg-white shadow-xl"
       >
-        <h2 id="create-title" className="mb-4 text-xl font-semibold text-[#292A2E]">Create issue</h2>
-        {projects.length === 0 ? (
-          <p className="mb-4 text-sm text-[#44546F]">Create a space before adding issues.</p>
-        ) : (
-          <div className="space-y-3">
-            <label className="block text-xs font-semibold text-[#44546F]">
-              Space
-              <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={`${field} mt-1 font-normal`}>
+        <div className="flex items-start gap-2 px-6 pt-5">
+          {projects.length > 0 && (
+            <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+              <select
+                aria-label="Space"
+                value={projectId}
+                onChange={(e) => {
+                  setProjectId(e.target.value)
+                  setAssigneeId("")
+                  setMembers([])
+                }}
+                className={picker}
+              >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>{p.name} ({p.key})</option>
                 ))}
               </select>
-            </label>
-            <label className="block text-xs font-semibold text-[#44546F]">
-              Issue type
-              <select value={typeId} onChange={(e) => setTypeId(e.target.value)} className={`${field} mt-1 font-normal`}>
+              <select aria-label="Issue type" value={typeId} onChange={(e) => setTypeId(e.target.value)} className={picker}>
                 {types.map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
-            </label>
-            <label className="block text-xs font-semibold text-[#44546F]">
-              Summary
-              <input
-                autoFocus
-                value={summary}
-                maxLength={500}
-                onChange={(e) => setSummary(e.target.value)}
-                className={`${field} mt-1 font-normal`}
-              />
-            </label>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#44546F] hover:bg-[#091E420F]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {projects.length === 0 ? (
+          <p className="px-6 py-4 text-sm text-[#44546F]">Create a space before adding issues.</p>
+        ) : (
+          <div className="px-6 py-4">
+            <input
+              ref={summaryRef}
+              autoFocus
+              aria-label="Summary"
+              placeholder="Add work item summary"
+              value={summary}
+              maxLength={500}
+              readOnly={busy}
+              onChange={(e) => setSummary(e.target.value)}
+              className="w-full bg-transparent text-2xl font-semibold text-[#292A2E] placeholder:text-[#8590A2] focus:outline-none"
+            />
+            <textarea
+              aria-label="Description"
+              placeholder="Add a description or type / for actions"
+              value={description}
+              rows={5}
+              readOnly={busy}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-3 w-full resize-y bg-transparent text-sm text-[#292A2E] placeholder:text-[#8590A2] focus:outline-none"
+            />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label className={pill}>
+                Assignee
+                <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={pillControl}>
+                  <option value="">Automatic</option>
+                  {members.map((m) => (
+                    <option key={m.user_id} value={m.user_id}>{m.user_username}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" disabled title="Coming soon" className={`${pill} opacity-50`}>Parent</button>
+              <label className={pill}>
+                Priority
+                <select value={priorityId} onChange={(e) => setPriorityId(e.target.value)} className={pillControl}>
+                  <option value="">None</option>
+                  {priorities.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" disabled title="Coming soon" className={`${pill} opacity-50`}>Labels</button>
+              <label className={pill}>
+                Due date
+                <input
+                  type="date"
+                  value={dueDate}
+                  max="9999-12-31"
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className={pillControl}
+                />
+              </label>
+            </div>
           </div>
         )}
-        {error && <p role="alert" className="mt-3 text-sm text-[#AE2E24]">{error}</p>}
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-8 rounded px-3 text-sm hover:bg-[#091E420F]">Cancel</button>
+
+        {error && <p role="alert" className="px-6 pb-3 text-sm text-[#AE2E24]">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-[#091E4224] px-6 py-4">
+          <label className="flex items-center gap-2 text-sm text-[#44546F]">
+            <input
+              type="checkbox"
+              checked={createAnother}
+              onChange={(e) => setCreateAnother(e.target.checked)}
+              className="h-4 w-4 accent-[#1868DB]"
+            />
+            Create another
+          </label>
+          <span role="status" className="text-sm text-[#44546F]">{createdKey && `Created ${createdKey}`}</span>
           <button
             type="submit"
-            disabled={busy || projects.length === 0}
-            className="h-8 rounded bg-[#1868DB] px-3 text-sm font-semibold text-white hover:bg-[#1558BC] disabled:opacity-50"
+            disabled={!canCreate}
+            className="ml-auto h-8 rounded bg-[#1868DB] px-3 text-sm font-semibold text-white hover:bg-[#1558BC] disabled:opacity-50"
           >
             {busy ? "Creating…" : "Create"}
           </button>
