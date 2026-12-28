@@ -10,6 +10,9 @@ export type RoutePath = (typeof ROUTES)[number] | `/issues/${string}`
 
 const NAV_EVENT = "app:navigate"
 
+/** Route of an unknown URL. Not part of RoutePath, so nothing can link to it. */
+export const NOT_FOUND = "*"
+
 const ISSUE_PATH = /^\/issues\/([a-z][a-z0-9]*-\d+)$/i
 
 /** The issue key of an /issues/:issueKey route, or null for any other route. */
@@ -17,13 +20,14 @@ export function issueKeyFromRoute(route: string): string | null {
   return ISSUE_PATH.exec(route)?.[1].toUpperCase() ?? null
 }
 
-/** Maps any pathname to a known route; "/" and unknown paths fall back to /login. */
-export function resolveRoute(pathname: string): RoutePath {
+/** Maps any pathname to a known route or NOT_FOUND; "/" goes to /login. */
+export function resolveRoute(pathname: string): RoutePath | typeof NOT_FOUND {
   const trimmed = pathname.replace(/\/+$/, "")
   const issueKey = issueKeyFromRoute(trimmed)
   if (issueKey) return `/issues/${issueKey}`
   const clean = trimmed.toLowerCase()
-  return (ROUTES as readonly string[]).includes(clean) ? (clean as RoutePath) : "/login"
+  if (!clean) return "/login"
+  return (ROUTES as readonly string[]).includes(clean) ? (clean as RoutePath) : NOT_FOUND
 }
 
 /** Change the URL with the History API and notify subscribers. */
@@ -34,7 +38,7 @@ export function navigate(path: string, { replace = false } = {}) {
 }
 
 /** Current route; re-renders on link clicks and browser back/forward. */
-export function useRoute(): RoutePath {
+export function useRoute(): RoutePath | typeof NOT_FOUND {
   const [pathname, setPathname] = useState(window.location.pathname)
 
   useEffect(() => {
@@ -49,8 +53,8 @@ export function useRoute(): RoutePath {
 
   const route = resolveRoute(pathname)
   useEffect(() => {
-    // Canonicalise "/", unknown paths and variants like "/login/" in place.
-    if (window.location.pathname !== route) navigate(route, { replace: true })
+    // Canonicalise "/" and variants like "/login/" in place; unknown URLs stay as typed.
+    if (route !== NOT_FOUND && window.location.pathname !== route) navigate(route, { replace: true })
   }, [route, pathname])
   return route
 }
