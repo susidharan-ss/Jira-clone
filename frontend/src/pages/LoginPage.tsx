@@ -42,6 +42,14 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    const previous = document.title
+    document.title = "Log in – TaskFlow"
+    return () => {
+      document.title = previous
+    }
+  }, [])
+
+  useEffect(() => {
     if (hasSession()) navigate("/home", { replace: true })
   }, [])
 

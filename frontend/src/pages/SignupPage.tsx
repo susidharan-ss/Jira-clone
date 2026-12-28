@@ -59,6 +59,14 @@ export default function SignupPage() {
   const loginBtnRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
+    const previous = document.title
+    document.title = "Sign up – TaskFlow"
+    return () => {
+      document.title = previous
+    }
+  }, [])
+
+  useEffect(() => {
     if (createdMessage === null) return
     loginBtnRef.current?.focus()
     // Redirect once after 5 seconds; cleanup also covers the Login button
