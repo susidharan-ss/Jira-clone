@@ -2,12 +2,13 @@ import { useEffect } from "react"
 
 import { hasSession } from "@/lib/auth"
 import { SESSION_EXPIRED_EVENT } from "@/lib/api"
-import { issueKeyFromRoute, navigate, useRoute } from "@/lib/router"
+import { issueKeyFromRoute, navigate, NOT_FOUND, useRoute } from "@/lib/router"
 import CantLoginPage from "@/pages/CantLoginPage"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
 import HomePage from "@/pages/HomePage"
 import IssuePage from "@/pages/IssuePage"
+import NotFoundPage from "@/pages/NotFoundPage"
 
 export default function App() {
   const route = useRoute()
@@ -30,5 +31,6 @@ export default function App() {
   if (route === "/home") return <HomePage />
   if (route === "/signup") return <SignupPage />
   if (route === "/cant-login") return <CantLoginPage />
+  if (route === NOT_FOUND) return <NotFoundPage />
   return <LoginPage />
 }
