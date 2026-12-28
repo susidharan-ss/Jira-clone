@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { ExternalLink } from "lucide-react"
 
 import { AlertBanner } from "@/components/auth/AlertBanner"
@@ -29,6 +29,14 @@ export default function CantLoginPage() {
   const [serverError, setServerError] = useState("")
   const [loading, setLoading] = useState(false)
   const [sentTo, setSentTo] = useState("")
+
+  useEffect(() => {
+    const previous = document.title
+    document.title = "Can't log in – TaskFlow"
+    return () => {
+      document.title = previous
+    }
+  }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
