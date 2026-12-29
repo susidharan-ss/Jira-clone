@@ -4,6 +4,7 @@ import { hasSession } from "@/lib/auth"
 import { SESSION_EXPIRED_EVENT } from "@/lib/api"
 import { issueKeyFromRoute, navigate, NOT_FOUND, useRoute } from "@/lib/router"
 import CantLoginPage from "@/pages/CantLoginPage"
+import LiveChatPage from "@/pages/LiveChatPage"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
 import HomePage from "@/pages/HomePage"
@@ -33,6 +34,7 @@ export default function App() {
   if (route === "/signup") return <SignupPage />
   if (route === "/cant-login") return <CantLoginPage />
   if (route === "/support") return <SupportPage />
+  if (route === "/support/live-chat") return <LiveChatPage />
   if (route === NOT_FOUND) return <NotFoundPage />
   return <LoginPage />
 }
