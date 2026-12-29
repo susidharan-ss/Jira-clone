@@ -77,7 +77,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout heading="Log in to continue" footnote="TaskFlow v1.0 · Built with ShipDesk">
+    <AuthLayout heading="Log in to continue">
             <form onSubmit={handleSubmit} noValidate className="text-sm">
               {loginError && (
                 <AlertBanner>

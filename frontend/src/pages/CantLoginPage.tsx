@@ -63,7 +63,7 @@ export default function CantLoginPage() {
   }
 
   return (
-    <AuthLayout heading="Can't log in?">
+    <AuthLayout heading="Can't log in?" centered>
       {sentTo ? (
         <div role="status" className="text-sm">
           <p className="font-bold">Check your email</p>

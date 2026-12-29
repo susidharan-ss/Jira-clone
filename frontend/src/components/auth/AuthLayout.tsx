@@ -13,12 +13,12 @@ import {
  */
 export function AuthLayout({
   heading,
-  footnote,
+  centered = false,
   children,
 }: {
   heading: string
-  /** Optional muted line centred below the card, at the bottom of the page. */
-  footnote?: string
+  /** Centre the card vertically instead of resting it on the bottom edge. */
+  centered?: boolean
   children: ReactNode
 }) {
   return (
@@ -26,14 +26,13 @@ export function AuthLayout({
       <LeftIllustration />
       <RightIllustration />
       <div
-        className={`relative z-10 flex h-full px-4 pb-0 pt-8 ${footnote ? "flex-col items-center justify-end" : "items-end justify-center"}`}
+        className={`relative z-10 flex h-full justify-center px-4 ${centered ? "items-center py-4" : "items-end pt-8"}`}
       >
         <main className="no-scrollbar max-h-[calc(100dvh-2rem)] w-full max-w-[400px] overflow-y-auto bg-white px-6 py-10 shadow-[0_0_10px_rgba(9,30,66,0.15)] sm:px-10">
           <ZenWorkLogo />
           <AuthHeading>{heading}</AuthHeading>
           {children}
         </main>
-        {footnote && <p className="shrink-0 py-2 text-center text-xs text-[#5E6C84]">{footnote}</p>}
       </div>
     </div>
   )
