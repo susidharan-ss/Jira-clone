@@ -5,6 +5,8 @@ setup: pip install -r backend/requirements.txt && npm --prefix frontend ci
 lint: python -m compileall -q backend/app && npm --prefix frontend run lint
 test: bash backend/scripts/ci_test.sh
 build: npm --prefix frontend run build
+test_paths: ["backend/"]
+build_paths: ["frontend/"]
 default_branch: main
 protected_paths:
   - ".github/"
