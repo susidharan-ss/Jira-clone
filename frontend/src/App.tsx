@@ -9,6 +9,7 @@ import SignupPage from "@/pages/SignupPage"
 import HomePage from "@/pages/HomePage"
 import IssuePage from "@/pages/IssuePage"
 import NotFoundPage from "@/pages/NotFoundPage"
+import SupportPage from "@/pages/SupportPage"
 
 export default function App() {
   const route = useRoute()
@@ -31,6 +32,7 @@ export default function App() {
   if (route === "/home") return <HomePage />
   if (route === "/signup") return <SignupPage />
   if (route === "/cant-login") return <CantLoginPage />
+  if (route === "/support") return <SupportPage />
   if (route === NOT_FOUND) return <NotFoundPage />
   return <LoginPage />
 }
