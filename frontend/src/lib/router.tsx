@@ -5,7 +5,7 @@ import {
   type MouseEvent,
 } from "react"
 
-export const ROUTES = ["/login", "/signup", "/cant-login", "/home", "/support"] as const
+export const ROUTES = ["/login", "/signup", "/cant-login", "/home", "/support", "/support/live-chat"] as const
 export type RoutePath = (typeof ROUTES)[number] | `/issues/${string}`
 
 const NAV_EVENT = "app:navigate"

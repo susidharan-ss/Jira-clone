@@ -1,9 +1,11 @@
 import zenworkMark from "@/assets/zenwork-mark.png"
 
-/** The /support page footer: "Zenwork" wordmark, divider and tagline, with a faint skyline on the right. */
-export default function SupportFooter() {
+/** The support pages' footer: "Zenwork" wordmark, divider and tagline, with a faint skyline on the right. `compact` is the shorter live chat version. */
+export default function SupportFooter({ compact = false }: { compact?: boolean }) {
   return (
-    <footer className="relative flex min-h-[76px] shrink-0 items-center overflow-hidden border-t border-[#E3ECFC] bg-[#F5F8FE] text-left">
+    <footer
+      className={`relative flex shrink-0 items-center overflow-hidden border-t border-[#E3ECFC] bg-[#F5F8FE] text-left ${compact ? "min-h-[60px]" : "min-h-[76px]"}`}
+    >
       {/* Uses the pixel coordinates of the design. Hidden on small screens, where it would sit under the text. */}
       <svg
         viewBox="1240 766 385 75"
@@ -21,13 +23,13 @@ export default function SupportFooter() {
         </g>
       </svg>
 
-      <div className="relative flex flex-wrap items-center gap-y-[4px] px-[35px] py-[8px]">
+      <div className={`relative flex flex-wrap items-center gap-y-[4px] py-[8px] ${compact ? "px-[25px]" : "px-[35px]"}`}>
         <div className="flex items-center gap-[11px]">
-          <img src={zenworkMark} alt="" className="h-[31px] w-auto object-contain" />
-          <span className="text-[23px] font-bold leading-[32px] tracking-normal text-[#0A1B45]">Zenwork</span>
+          <img src={zenworkMark} alt="" className={`w-auto object-contain ${compact ? "h-[25px]" : "h-[31px]"}`} />
+          <span className={`font-bold leading-[32px] tracking-normal text-[#0A1B45] ${compact ? "text-[18px]" : "text-[23px]"}`}>Zenwork</span>
         </div>
-        <span className="ml-[37px] h-[31px] w-px bg-[#8993A4]" aria-hidden="true" />
-        <p className="ml-[36px] text-[15px] font-medium leading-[24px] tracking-normal text-[#172B4D]">
+        <span className={`h-[31px] w-px bg-[#8993A4] ${compact ? "ml-[29px]" : "ml-[37px]"}`} aria-hidden="true" />
+        <p className={`font-medium leading-[24px] tracking-normal text-[#172B4D] ${compact ? "ml-[29px] text-[12.5px]" : "ml-[36px] text-[15px]"}`}>
           Build. Collaborate. Grow.
         </p>
       </div>

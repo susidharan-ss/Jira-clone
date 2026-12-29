@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react"
 
 import SupportFooter from "@/components/SupportFooter"
 import SupportIllustration from "@/components/SupportIllustration"
+import { Link, type RoutePath } from "@/lib/router"
 
 function Icon({ className, children }: { className: string; children: ReactNode }) {
   return (
@@ -45,7 +46,7 @@ function BookIcon({ className }: { className: string }) {
   )
 }
 
-// The buttons and cards are static: there are no support services to open yet.
+// Cards without an `href` are static: there is no support service to open yet.
 const CONTACT_CARDS = [
   {
     icon: <MailIcon className="size-[43px]" />,
@@ -58,8 +59,12 @@ const CONTACT_CARDS = [
     eyebrow: "Chat with an expert",
     title: "Start Live Chat",
     action: "Start Chat",
+    href: "/support/live-chat" as RoutePath,
   },
 ]
+
+const ACTION_CLASS =
+  "mt-[10px] h-[36px] rounded-[5px] bg-[#0552CC] px-[13px] text-[15px] font-semibold text-white hover:bg-[#0747A6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB] focus-visible:ring-offset-2"
 
 const HELP_CARDS = [
   {
@@ -107,18 +112,21 @@ export default function SupportPage() {
         </p>
 
         <ul className="m-0 mt-[16px] grid w-full max-w-[787px] list-none gap-[21px] p-0 text-left md:grid-cols-2">
-          {CONTACT_CARDS.map(({ icon, eyebrow, title, action }) => (
+          {CONTACT_CARDS.map(({ icon, eyebrow, title, action, href }) => (
             <li key={title} className="flex min-h-[129px] gap-[20px] rounded-[9px] border border-[#D5DAE3] px-[20px] pb-[14px] pt-[15px]">
               <span className="mt-[4px]">{icon}</span>
               <div>
                 <p className="text-[15px] leading-[20px] text-[#44546F]">{eyebrow}</p>
                 <h2 className="m-0 mt-[4px] text-[20px] font-bold leading-[28px] tracking-normal text-[#061B4F]">{title}</h2>
-                <button
-                  type="button"
-                  className="mt-[10px] h-[36px] rounded-[5px] bg-[#0552CC] px-[13px] text-[15px] font-semibold text-white hover:bg-[#0747A6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1868DB] focus-visible:ring-offset-2"
-                >
-                  {action}
-                </button>
+                {href ? (
+                  <Link href={href} className={`${ACTION_CLASS} inline-flex items-center no-underline`}>
+                    {action}
+                  </Link>
+                ) : (
+                  <button type="button" className={ACTION_CLASS}>
+                    {action}
+                  </button>
+                )}
               </div>
             </li>
           ))}
