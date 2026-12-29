@@ -1,5 +1,5 @@
 import { CircleCheck, ListChecks, Timer, TrendingDown, TrendingUp } from "lucide-react"
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import SupportFooter from "@/components/SupportFooter"
 import { Button } from "@/components/ui/button"
@@ -16,21 +16,22 @@ const STATS = [
 
 const TABS = ["Overview", "Live Velocity", "Completed", "Errors"]
 
-// Chart positions are in the pixel coordinates of the design.
+// Chart positions are in the pixel coordinates of the design; the chart scales them to its size.
 const TIMES = ["15:00", "15:15", "15:30", "15:45", "16:00", "16:15", "16:30", "16:45", "17:00"]
 const X = [121, 208, 295, 382, 469, 556, 643, 731, 817]
 const Y_TICKS = ["1250", "1000", "750", "500", "250", "0"]
 const ACTIVE = [504, 448, 465, 401, 439, 376, 411, 327, 369]
 const COMPLETED = [522, 487, 502, 453, 477, 429, 454, 396, 422]
+const TOP = 326
 const BASELINE = 538
 
 /** A smooth line through the points, flat at every point except the open right end. */
-function curve(ys: number[]) {
+function curve(ys: number[], px: (x: number) => number, py: (y: number) => number) {
   return ys.slice(1).reduce((path, y, i) => {
-    const mid = (X[i] + X[i + 1]) / 2
-    const end = i === ys.length - 2 ? `${X[i + 1] - 29},${y - 24}` : `${mid},${y}`
-    return `${path} C${mid},${ys[i]} ${end} ${X[i + 1]},${y}`
-  }, `M${X[0]},${ys[0]}`)
+    const mid = px((X[i] + X[i + 1]) / 2)
+    const end = i === ys.length - 2 ? `${px(X[i + 1] - 29)},${py(y - 24)}` : `${mid},${py(y)}`
+    return `${path} C${mid},${py(ys[i])} ${end} ${px(X[i + 1])},${py(y)}`
+  }, `M${px(X[0])},${py(ys[0])}`)
 }
 
 const SERIES = [
@@ -72,11 +73,31 @@ function HeaderPicker({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** Fills its parent. The plot is redrawn for the measured size, so text and dots are never stretched. */
 function ActivityChart() {
+  const ref = useRef<SVGSVGElement>(null)
+  const [{ width, height }, setSize] = useState({ width: 783, height: 256 })
+
+  useEffect(() => {
+    const svg = ref.current
+    if (!svg) return
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width && contentRect.height) setSize(contentRect)
+    })
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [])
+
+  // Margins around the plot: 57px left, 30px right, 16px above and 28px below.
+  const px = (x: number) => 57 + ((x - X[0]) / (X[X.length - 1] - X[0])) * (width - 87)
+  const py = (y: number) => 16 + ((y - TOP) / (BASELINE - TOP)) * (height - 44)
+  const highlight = px(X[7])
+
   return (
     <svg
-      viewBox="64 310 783 256"
-      className="block h-auto w-full min-w-[640px]"
+      ref={ref}
+      viewBox={`0 0 ${width} ${height}`}
+      className="absolute inset-0 block size-full"
       role="img"
       aria-label="Active workflows and completed tasks from 15:00 to 17:00. At 16:45 there are 1,248 active tasks and 842 completed."
     >
@@ -90,40 +111,40 @@ function ActivityChart() {
       </defs>
       <g fontSize="12.5" fill="#5E6C84">
         {Y_TICKS.map((tick, i) => {
-          const y = 326 + i * 42.4
+          const y = py(TOP + i * 42.4)
           return (
             <g key={tick}>
-              <path d={`M121 ${y}H817`} stroke="#E4E8F0" />
-              <text x="109" y={y + 4} textAnchor="end">{tick}</text>
+              <path d={`M${px(X[0])} ${y}H${px(X[X.length - 1])}`} stroke="#E4E8F0" />
+              <text x={px(X[0]) - 12} y={y + 4} textAnchor="end">{tick}</text>
             </g>
           )
         })}
         {TIMES.map((time, i) => (
-          <text key={time} x={X[i]} y="559" textAnchor="middle">{time}</text>
+          <text key={time} x={px(X[i])} y={height - 7} textAnchor="middle">{time}</text>
         ))}
       </g>
       {SERIES.map(({ name, color, ys }, i) => (
         <g key={name}>
-          <path d={`${curve(ys)} V${BASELINE} H${X[0]} Z`} fill={`url(#live-area-${i})`} />
-          <path d={curve(ys)} fill="none" stroke={color} strokeWidth="2.5" />
+          <path d={`${curve(ys, px, py)} V${py(BASELINE)} H${px(X[0])} Z`} fill={`url(#live-area-${i})`} />
+          <path d={curve(ys, px, py)} fill="none" stroke={color} strokeWidth="2.5" />
         </g>
       ))}
-      <path d={`M731 327V${BASELINE}`} stroke="#8993A4" strokeDasharray="4 4" />
+      <path d={`M${highlight} ${py(TOP + 1)}V${py(BASELINE)}`} stroke="#8993A4" strokeDasharray="4 4" />
       {SERIES.map(({ name, color, ys }) => (
         <g key={name} fill={color}>
           {X.slice(1, -1).map((x, i) => (
-            <circle key={x} cx={x} cy={ys[i + 1]} r="5" stroke={x === 731 ? "white" : "none"} strokeWidth="1.5" />
+            <circle key={x} cx={px(x)} cy={py(ys[i + 1])} r="5" stroke={x === X[7] ? "white" : "none"} strokeWidth="1.5" />
           ))}
         </g>
       ))}
       {/* The tooltip of the highlighted time. */}
-      <g fontSize="12.5" fill="#172B4D">
-        <rect x="586" y="322" width="135" height="69" rx="6" fill="white" stroke="#DCDFE4" />
-        <text x="594" y="341" fontWeight="700">16:45</text>
-        <circle cx="597" cy="356" r="4" fill="#0552CC" />
-        <text x="606" y="360">Active Tasks: <tspan fontWeight="600">1,248</tspan></text>
-        <circle cx="597" cy="375" r="4" fill="#5599F5" />
-        <text x="606" y="379">Completed: <tspan fontWeight="600">842</tspan></text>
+      <g fontSize="12.5" fill="#172B4D" transform={`translate(${highlight - 731} 0)`}>
+        <rect x="586" y="12" width="135" height="69" rx="6" fill="white" stroke="#DCDFE4" />
+        <text x="594" y="31" fontWeight="700">16:45</text>
+        <circle cx="597" cy="46" r="4" fill="#0552CC" />
+        <text x="606" y="50">Active Tasks: <tspan fontWeight="600">1,248</tspan></text>
+        <circle cx="597" cy="65" r="4" fill="#5599F5" />
+        <text x="606" y="69">Completed: <tspan fontWeight="600">842</tspan></text>
       </g>
     </svg>
   )
@@ -141,7 +162,7 @@ export default function LiveChatPage() {
   return (
     // The document itself does not scroll (see index.css), so this element does.
     <main className="flex h-full flex-col overflow-y-auto bg-[#F8FAFD] text-left tracking-normal text-[#172B4D]">
-      <div className="mx-auto w-full max-w-[1187px] shrink-0 grow px-[16px] pb-[23px] pt-[30px]">
+      <div className="flex w-full shrink-0 grow flex-col px-[16px] sm:px-[32px] pb-[23px] pt-[30px]">
         <header className="flex flex-wrap items-center gap-x-[16px] gap-y-[12px]">
           <h1 className="m-0 text-[27px] font-bold leading-[34px] tracking-normal text-[#0A1B45]">Live Charts</h1>
           <span className="flex items-center gap-[5px] rounded-full bg-[#DFF7EA] px-[8px] text-[12px] font-bold leading-[22px] text-[#137A48]">
@@ -178,8 +199,8 @@ export default function LiveChatPage() {
           ))}
         </ul>
 
-        <div className="mt-[17px] grid gap-[17px] lg:grid-cols-[minmax(0,783fr)_minmax(0,355fr)]">
-          <section aria-labelledby="live-activity" className={cn(CARD, "min-w-0 pb-[13px]")}>
+        <div className="mt-[17px] grid grow gap-[17px] lg:grid-cols-[minmax(0,783fr)_minmax(0,355fr)]">
+          <section aria-labelledby="live-activity" className={cn(CARD, "flex min-w-0 flex-col pb-[13px]")}>
             <div className="flex flex-wrap items-start justify-between gap-[10px] px-[16px] pt-[14px]">
               <div>
                 <h2 id="live-activity" className={CARD_TITLE}>Real-time Activity &amp; Velocity</h2>
@@ -212,16 +233,18 @@ export default function LiveChatPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-[3px] overflow-x-auto">
-              <ActivityChart />
+            <div className="relative mt-[3px] min-h-[256px] grow overflow-x-auto">
+              <div className="absolute inset-0 min-w-[640px]">
+                <ActivityChart />
+              </div>
             </div>
           </section>
 
           <div className="flex min-w-0 flex-col gap-[17px]">
-            <section aria-labelledby="live-status" className={cn(CARD, "min-h-[189px] px-[16px] pt-[14px] pb-[12px]")}>
+            <section aria-labelledby="live-status" className={cn(CARD, "flex min-h-[189px] grow flex-col px-[16px] pt-[14px] pb-[12px]")}>
               <h2 id="live-status" className={CARD_TITLE}>Task Distribution by Status</h2>
-              <div className="mt-[13px] flex items-center gap-[28px] pl-[31px]">
-                <svg viewBox="0 0 120 120" className="size-[120px] shrink-0" aria-hidden="true">
+              <div className="mt-[13px] flex grow items-center justify-center gap-[28px]">
+                <svg viewBox="0 0 120 120" className="size-[120px] shrink-0 2xl:size-[160px]" aria-hidden="true">
                   {STATUSES.map(({ name, percent, color }, i) => (
                     <circle
                       key={name}
@@ -251,9 +274,9 @@ export default function LiveChatPage() {
               </div>
             </section>
 
-            <section aria-labelledby="live-projects" className={cn(CARD, "grow px-[16px] pt-[15px] pb-[13px]")}>
+            <section aria-labelledby="live-projects" className={cn(CARD, "flex grow flex-col px-[16px] pt-[15px] pb-[13px]")}>
               <h2 id="live-projects" className={CARD_TITLE}>Top Active Projects</h2>
-              <ul className="m-0 mt-[10px] list-none p-0 text-[13px] leading-[25px]">
+              <ul className="m-0 mt-[10px] flex grow list-none flex-col justify-around p-0 text-[13px] leading-[25px]">
                 {PROJECTS.map(({ name, total, done, active }) => (
                   <li key={name} className="flex items-center gap-[10px]">
                     <span className="w-[95px] shrink-0 whitespace-nowrap">{name}</span>
