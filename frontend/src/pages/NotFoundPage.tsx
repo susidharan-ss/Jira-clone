@@ -45,6 +45,7 @@ const HELP_CARDS = [
     iconProps: FILLED_ICON,
     title: "Contact support",
     text: "We’re here to help.",
+    to: "/support",
   },
 ]
 
