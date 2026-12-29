@@ -68,7 +68,7 @@ export default function NotFoundPage() {
     // The document itself does not scroll (see index.css), so this element does.
     <main className="h-full overflow-y-auto bg-white text-center text-[#172B4D]">
       <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
-        <NotFoundIllustration className="h-auto w-full max-w-[472px]" />
+        <NotFoundIllustration className="h-auto w-full max-w-[680px]" />
         <p className="sr-only">404</p>
         <h1 className="mt-8 text-[28px] font-bold leading-tight text-[#172B4D] sm:text-[36px]">
           We couldn’t find this page
