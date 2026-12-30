@@ -1,12 +1,13 @@
 import { Clock, Ellipsis, Image, MessageCircleMore, Mic, Paperclip, Phone, Search, Send, Smile, Video } from "lucide-react"
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 
 import { BotAvatar, MayaAvatar, SupportCenterMascot } from "@/components/SupportChatArt"
 import SupportFooter from "@/components/SupportFooter"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-// The conversation is sample data from the design: there is no chat service yet, so the controls are static.
+// The opening conversation is sample data from the design. There is no chat service yet: sent messages are
+// only kept on this screen until it is left, nobody answers them, and the other controls are static.
 const TOPICS = ["Account settings", "Billing", "Project boards", "Integrations"]
 
 const HEADER_ACTIONS = [
@@ -45,7 +46,7 @@ function Incoming({ avatar, meta, className, children }: { avatar: ReactNode; me
 /** A message from the signed-in user. */
 function Outgoing({ children }: { children: ReactNode }) {
   return (
-    <li className={cn(BUBBLE, "max-w-[584px] self-end bg-[#0552CC] text-white")}>
+    <li className={cn(BUBBLE, "max-w-[584px] self-end bg-[#0552CC] text-white [overflow-wrap:anywhere]")}>
       <span className="sr-only">You: </span>
       {children}
     </li>
@@ -61,11 +62,29 @@ export default function SupportChatPage() {
     }
   }, [])
 
+  const [draft, setDraft] = useState("")
+  const [sent, setSent] = useState<string[]>([])
+  const conversation = useRef<HTMLDivElement>(null)
+
+  // Keep the newest message in view. Only the conversation scrolls, so the composer stays where it is.
+  useEffect(() => {
+    const box = conversation.current
+    if (box && sent.length) box.scrollTop = box.scrollHeight
+  }, [sent])
+
+  function send(event: FormEvent) {
+    event.preventDefault()
+    const text = draft.trim()
+    if (!text) return
+    setSent((messages) => [...messages, text])
+    setDraft("")
+  }
+
   return (
     // The document itself does not scroll (see index.css), so this element does.
     <main className="flex h-full flex-col overflow-y-auto bg-[#F8FAFD] text-left tracking-normal text-[#172B4D]">
-      {/* The side margins are a share of the width, as in the design, so the cards grow with the screen. */}
-      <div className="flex w-full shrink-0 grow flex-col gap-[18px] px-[16px] pb-[13px] pt-[26px] md:flex-row lg:px-[10.5%]">
+      {/* Beside each other, the cards take the height left above the footer, so a long conversation scrolls inside. */}
+      <div className="flex w-full shrink-0 grow flex-col gap-[18px] px-[16px] pb-[13px] pt-[26px] sm:px-[32px] md:min-h-[640px] md:basis-0 md:flex-row">
         <aside aria-labelledby="support-center" className={cn(CARD, "shrink-0 px-[13px] pb-[16px] pt-[15px] md:w-[212px]")}>
           <h1 id="support-center" className="m-0 border-b border-[#DCDFE4] pb-[13px] text-[18px] font-semibold leading-[26px] tracking-normal text-[#0A1B45]">
             Support Center
@@ -119,7 +138,7 @@ export default function SupportChatPage() {
           </div>
         </aside>
 
-        <section aria-labelledby="support-chat" className={cn(CARD, "flex min-h-[568px] min-w-0 flex-1 flex-col")}>
+        <section aria-labelledby="support-chat" className={cn(CARD, "flex h-[568px] min-w-0 flex-col md:h-auto md:flex-1")}>
           <header className="flex min-h-[66px] flex-wrap items-center gap-[12px] border-b border-[#DCDFE4] px-[18px] py-[10px]">
             <div className="relative flex shrink-0 items-center">
               <MayaAvatar className="size-[34px]" />
@@ -145,14 +164,14 @@ export default function SupportChatPage() {
             </div>
           </header>
 
-          <div className="flex grow flex-col px-[18px] pt-[12px]">
+          <div ref={conversation} className="min-h-0 flex-1 overflow-y-auto px-[18px] pt-[12px]">
             <div className="flex items-center gap-[10px] text-[12px] leading-[18px] text-[#44546F]">
               <span className="h-px flex-1 bg-[#DCDFE4]" />
               Today
               <span className="h-px flex-1 bg-[#DCDFE4]" />
             </div>
 
-            <ol aria-label="Conversation" className="m-0 mt-[11px] flex list-none flex-col gap-[14px] p-0">
+            <ol aria-label="Conversation" aria-live="polite" className="m-0 mt-[11px] flex list-none flex-col gap-[14px] p-0">
               <Incoming avatar={<BotAvatar className="size-[22px]" />} meta="Zenwork Assistant • 10:42 AM">
                 Hello! Welcome to Zenwork Support. How can we help you today?
               </Incoming>
@@ -177,6 +196,9 @@ export default function SupportChatPage() {
                   Verify Slack Connection
                 </Button>
               </Incoming>
+              {sent.map((text, i) => (
+                <Outgoing key={i}>{text}</Outgoing>
+              ))}
             </ol>
 
             <p className="mt-[3px] flex items-center gap-[6px] pb-[3px] pl-[38px] text-[11.5px] leading-[18px] text-[#5E6C84]">
@@ -189,11 +211,14 @@ export default function SupportChatPage() {
             </p>
           </div>
 
-          <form onSubmit={(event) => event.preventDefault()} className="border-t border-[#DCDFE4] px-[18px] pb-[13px] pt-[11px]">
+          <form onSubmit={send} className="border-t border-[#DCDFE4] px-[18px] pb-[13px] pt-[11px]">
             <div className="flex min-h-[44px] items-center gap-[5px] rounded-[7px] border border-[#C7CDD8] pl-[9px] pr-[6px] focus-within:border-[#1868DB]">
               <input
                 type="text"
                 aria-label="Message"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                autoComplete="off"
                 placeholder="Type your message here..."
                 className="h-[30px] min-w-0 flex-1 bg-white text-[13px] text-[#172B4D] outline-none placeholder:text-[#626F86]"
               />
