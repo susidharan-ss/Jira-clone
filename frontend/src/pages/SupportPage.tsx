@@ -46,13 +46,13 @@ function BookIcon({ className }: { className: string }) {
   )
 }
 
-// Cards without an `href` are static: there is no support service to open yet.
 const CONTACT_CARDS = [
   {
     icon: <MailIcon className="size-[43px]" />,
     eyebrow: "Send us a message",
     title: "Submit a Support Ticket",
     action: "Open Support Ticket",
+    href: "/support/ticket" as RoutePath,
   },
   {
     icon: <ChatIcon className="size-[43px]" />,
@@ -118,15 +118,9 @@ export default function SupportPage() {
               <div>
                 <p className="text-[15px] leading-[20px] text-[#44546F]">{eyebrow}</p>
                 <h2 className="m-0 mt-[4px] text-[20px] font-bold leading-[28px] tracking-normal text-[#061B4F]">{title}</h2>
-                {href ? (
-                  <Link href={href} className={`${ACTION_CLASS} inline-flex items-center no-underline`}>
-                    {action}
-                  </Link>
-                ) : (
-                  <button type="button" className={ACTION_CLASS}>
-                    {action}
-                  </button>
-                )}
+                <Link href={href} className={`${ACTION_CLASS} inline-flex items-center no-underline`}>
+                  {action}
+                </Link>
               </div>
             </li>
           ))}
