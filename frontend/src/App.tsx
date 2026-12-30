@@ -7,6 +7,7 @@ import CantLoginPage from "@/pages/CantLoginPage"
 import LiveChatPage from "@/pages/LiveChatPage"
 import LoginPage from "@/pages/LoginPage"
 import SignupPage from "@/pages/SignupPage"
+import SupportChatPage from "@/pages/SupportChatPage"
 import HomePage from "@/pages/HomePage"
 import IssuePage from "@/pages/IssuePage"
 import NotFoundPage from "@/pages/NotFoundPage"
@@ -35,6 +36,7 @@ export default function App() {
   if (route === "/cant-login") return <CantLoginPage />
   if (route === "/support") return <SupportPage />
   if (route === "/support/live-chat") return <LiveChatPage />
+  if (route === "/support/ticket") return <SupportChatPage />
   if (route === NOT_FOUND) return <NotFoundPage />
   return <LoginPage />
 }
